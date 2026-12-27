@@ -45,9 +45,6 @@ html[data-theme=dark] .btn.destroy{color:#1a0a0e}
 .card-h{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}.card-h h2{font-size:16px;flex:1}
 .muted{color:var(--muted)}.good{color:var(--good)}.bad{color:var(--bad)}.num{font-variant-numeric:tabular-nums}
 .hero{background:var(--hero);color:#fff;border-radius:24px;padding:20px;margin-top:14px;position:relative;overflow:hidden}
-.hero::after,.hero::before{content:"";position:absolute;border-radius:50%;border:22px solid rgba(255,255,255,.07);width:170px;height:170px;right:-50px;top:-60px;animation:drift 12s ease-in-out infinite alternate;pointer-events:none}
-.hero::before{width:90px;height:90px;border-width:12px;right:90px;top:auto;bottom:-45px;animation-delay:-6s}
-@keyframes drift{to{transform:translate3d(-14px,16px,0)}}
 .hero .lbl{font-size:12px;opacity:.78;font-weight:600}
 .hero .big{font-size:clamp(30px,9vw,44px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;position:relative;z-index:1}
@@ -273,6 +270,33 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .meter{height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden;margin:5px 0 3px}
 .meter i{display:block;height:100%;border-radius:9px;animation:grow .7s cubic-bezier(.2,.8,.2,1);transform-origin:left}
 .alerts{border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+/* paint and texture */
+:root{--btn:var(--accent);--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");--grain-o:.035;--wash:9%}
+html[data-theme=dark]{--btn:#1d6fa5;--grain-o:.055;--wash:13%;--surface:#131c27;--surface-2:#0f1722;--line:#27364a;--raised:#18222f}
+html[data-theme=dark][data-accent=indigo]{--btn:#4a55cc}
+html[data-theme=dark][data-accent=teal]{--btn:#0f766e}
+html[data-theme=dark][data-accent=plum]{--btn:#85459a}
+/* soft colour wash and fine grain behind everything (painted once, never animated) */
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1}
+body::before{background:radial-gradient(90% 55% at 0% 0%,color-mix(in srgb,var(--accent) var(--wash),transparent),transparent 70%),radial-gradient(80% 50% at 100% 100%,color-mix(in srgb,var(--s3) calc(var(--wash) * .6),transparent),transparent 70%)}
+body::after{background-image:var(--grain);opacity:var(--grain-o)}
+/* headline panel: layered light over a fine dot weave */
+.hero::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(70% 90% at 100% 0%,rgba(125,211,252,.28),transparent 70%),radial-gradient(60% 80% at 0% 100%,rgba(52,211,153,.16),transparent 70%)}
+.hero::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.2) 1px,transparent 1.3px);background-size:14px 14px;-webkit-mask-image:linear-gradient(215deg,#000,transparent 65%);mask-image:linear-gradient(215deg,#000,transparent 65%)}
+.hero{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 18px 34px -26px rgba(8,20,40,.7)}
+/* buttons keep white text in both modes, so dark mode does not glare */
+.btn.primary,.bnav .fab{background-color:var(--btn);color:#fff}
+.btn.primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 18px -10px var(--btn)}
+.bnav .fab{background-image:linear-gradient(160deg,rgba(255,255,255,.2),transparent 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 22px -8px var(--btn)}
+/* light mode: white fields read as ready to type in */
+html[data-theme=light] input:not([type=checkbox]):not([type=file]),html[data-theme=light] select,html[data-theme=light] textarea{background-color:#fff;border-color:#d3dae6;box-shadow:inset 0 1px 2px rgba(15,27,45,.05)}
+html[data-theme=light] .hero select{box-shadow:none}
+input:not([type=checkbox]):focus,select:focus,textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)!important}
+/* dark mode: depth comes from lit edges and lighter layers, not shadows */
+html[data-theme=dark] .card{background:linear-gradient(180deg,#152030,var(--surface) 90px);box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 16px 30px -22px #000}
+html[data-theme=dark] .sheet{background:var(--raised);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 -10px 50px rgba(0,0,0,.6)}
+html[data-theme=dark] .seg button.on{background:#25344a;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 1px 4px rgba(0,0,0,.4)}
+html[data-theme=dark] th:first-child,html[data-theme=dark] td:first-child{background:var(--raised)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -626,10 +650,14 @@ function setAccent(id) {
   document.documentElement.dataset.accent = v;
   store.set(ACCENT_KEY, v);
 }
-function setTheme(t) {
+const systemDark = matchMedia('(prefers-color-scheme:dark)');
+let themePref = 'light';
+function setTheme(pref) {
+  themePref = ['dark', 'auto'].includes(pref) ? pref : 'light';
+  const t = themePref === 'auto' ? (systemDark.matches ? 'dark' : 'light') : themePref;
   document.documentElement.dataset.theme = t;
   $('meta[name=theme-color]').content = t === 'dark' ? '#0a0f16' : '#f4f6f9';
-  store.set(THEME_KEY, t);
+  store.set(THEME_KEY, themePref);
 }
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 
@@ -1163,7 +1191,7 @@ function appearanceSheet() {
   openSheet({
     view: () => ({
       title: 'Appearance',
-      body: `<div class="field"><span>Mode</span><div class="seg block">${['light', 'dark'].map(v => `<button type="button" data-act="mode" data-v="${v}"${on(isDark() === (v === 'dark'))}>${v}</button>`).join('')}</div></div>
+      body: `<div class="field"><span>Mode</span><div class="seg block">${['light', 'dark', 'auto'].map(v => `<button type="button" data-act="mode" data-v="${v}"${on(themePref === v)}>${v}</button>`).join('')}</div><small class="muted">Auto follows your device setting.</small></div>
         <div class="field"><span>Colour</span><div class="swatches">${ACCENTS.map(([id, label, c]) => `<button type="button" class="swatch${document.documentElement.dataset.accent === id ? ' on' : ''}" data-act="accent" data-v="${id}" aria-pressed="${document.documentElement.dataset.accent === id}"><i style="background:${c}"></i>${label}</button>`).join('')}</div></div>`,
       foot: '<button class="btn primary" data-act="close">Done</button>'
     }),
@@ -1861,7 +1889,8 @@ document.addEventListener('wheel', ev => {
 wide.addEventListener('change', render);
 addEventListener('storage', ev => { if (ev.key === APP_KEY) { trips = loadTrips(); render(); } });
 setAccent(store.get(ACCENT_KEY));
-setTheme(store.get(THEME_KEY) === 'dark' ? 'dark' : 'light');
+setTheme(store.get(THEME_KEY));
+systemDark.addEventListener('change', () => { if (themePref === 'auto') { setTheme('auto'); render(); drawSheet(); } });
 render();
 </script>
 </body>
