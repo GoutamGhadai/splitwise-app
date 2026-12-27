@@ -348,6 +348,23 @@ html:not([data-text=normal]) .seg:has(>:nth-child(4)){display:flex;flex-wrap:wra
 html:not([data-text=normal]) .seg:has(>:nth-child(4))>*{flex:1 1 auto;padding-left:8px;padding-right:8px}
 @media(max-width:370px){.two .btn{padding-left:4px;padding-right:4px;white-space:normal;line-height:1.15}}
 html:not([data-text=normal]) .sheet-f .btn{padding-left:6px;padding-right:6px}
+/* trip tiles tinted by budget left: green, orange, red */
+.card.trip.b-ok{--st:var(--good);--mix:9%}
+.card.trip.b-mid{--st:#e07b12;--ink:var(--warn);--mix:11%}
+.card.trip.b-low{--st:var(--bad);--mix:9%}
+html[data-theme=dark] .card.trip:is(.b-ok,.b-mid,.b-low){--mix:13%}
+html[data-theme] .card.trip:is(.b-ok,.b-mid,.b-low){--tint:color-mix(in srgb,var(--st) var(--mix),var(--surface));background:linear-gradient(165deg,var(--tint),color-mix(in srgb,var(--st) 3%,var(--surface)));border-color:color-mix(in srgb,var(--st) 38%,var(--line));border-left:4px solid var(--st)}
+.trip:is(.b-ok,.b-mid,.b-low) .avs .av{border-color:var(--tint)}
+.trip:is(.b-ok,.b-mid,.b-low) .tag{background:var(--surface)}
+.budget{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;margin:-4px 0 12px;font-size:calc(13px*var(--fs))}
+.budget b{display:inline-flex;align-items:center;gap:6px;color:var(--ink,var(--st))}
+.budget b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--st)}
+html[data-contrast=high] .card.trip:is(.b-ok,.b-mid,.b-low){border-color:var(--st)}
+.group{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;color:var(--text)}
+.group .grow{min-width:0}.group b,.group small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.group b{font-size:calc(14px*var(--fs))}.group small{font-size:calc(12px*var(--fs));color:var(--muted)}
+.group i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800}
+.group[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.group[aria-pressed=true] i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+@media(max-width:420px){html:not([data-text=normal]) .two:has(input[type=date]){grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -866,13 +883,25 @@ function sparkline(t) {
 
 const planRows = (t, tx) => tx.map(x => `<div class="line"><span class="grow"><b>${h(nameOf(t, x.from))}</b> <span class="muted">owes</span> <b>${h(nameOf(t, x.to))}</b></span><b class="num">${money(x.amount)}</b></div>`).join('');
 
+/* how much of the budget is left decides the tile colour; same limits as the ring inside a trip */
+function budgetState(t) {
+  const budget = toP(t.budget);
+  if (!budget) return null;
+  const spent = spendOf(t), left = budget - spent, pct = spent / budget * 100;
+  const [cls, label] = left < 0 ? ['low', 'Over budget'] : pct >= 90 ? ['low', 'Almost used up'] : pct >= 75 ? ['mid', 'Running low'] : ['ok', 'On track'];
+  const text = left < 0 ? `${money(-left, 0)} over ${money(budget, 0)}` : `${money(left, 0)} left of ${money(budget, 0)}`;
+  return { cls, label, text };
+}
+
 function tripCard({ t, p }) {
   const open = S.expanded === t.id, n = t.expenses.filter(e => !e.isSettlement).length;
-  return `<article class="card trip" data-act="openTrip" data-id="${h(t.id)}">
+  const b = budgetState(t);
+  return `<article class="card trip${b ? ' b-' + b.cls : ''}" data-act="openTrip" data-id="${h(t.id)}">
     <div class="row"><div class="grow"><h2 class="trunc" style="font-size:calc(19px*var(--fs))">${h(t.name)}</h2><small class="muted">${fmtDate(t.date)}</small></div>
       ${sparkline(t)}<div style="text-align:right"><small class="muted">Total cost</small><div class="num" style="font-weight:800;font-size:calc(17px*var(--fs))">${money(spendOf(t), 0)}</div></div></div>
     <div class="row between" style="margin:14px 0">${t.guests.length ? `<div class="avs">${t.guests.slice(0, 4).map(g => avatar(g.name, 'sm')).join('')}${t.guests.length > 4 ? `<span class="av sm" style="background:#5d657c">+${t.guests.length - 4}</span>` : ''}</div>` : '<small class="muted">No guests yet</small>'}<span class="tag">${n} expense${n === 1 ? '' : 's'}</span></div>
-    ${t.expenses.length ? `<div class="row between" style="margin-bottom:5px;font-size:calc(13px*var(--fs))"><b class="${p.isSettled ? 'good' : ''}">${p.isSettled ? 'All settled up' : money(p.remaining) + ' remaining'}</b><span class="muted">${Math.floor(p.progress)}% settled</span></div>` : '<div class="muted" style="margin-bottom:5px;font-size:calc(13px*var(--fs))">No expenses logged yet</div>'}
+    ${b ? `<div class="budget"><b>${b.label}</b><span>${b.text}</span></div>` : ''}
+    ${t.expenses.length ? `<div class="row between" style="margin-bottom:5px;font-size:calc(13px*var(--fs))"><b class="${p.isSettled ? 'good' : ''}">${p.isSettled ? 'All settled up' : money(p.remaining) + ' to settle'}</b><span class="muted">${Math.floor(p.progress)}% settled</span></div>` : '<div class="muted" style="margin-bottom:5px;font-size:calc(13px*var(--fs))">No expenses logged yet</div>'}
     <div class="bar"><i class="${p.isSettled ? 'done' : ''}" style="width:${p.progress}%"></i></div>
     <div class="actions">${ib('editTrip', 'edit', 'Edit trip', `data-id="${h(t.id)}"`, 'sm')}${ib('deleteTrip', 'trash', 'Delete trip', `data-id="${h(t.id)}"`, 'sm danger')}
       <button class="btn small" data-act="expand" data-id="${h(t.id)}" aria-expanded="${open}">${open ? 'Hide' : 'Who owes?'}</button><button class="btn small soft" data-act="openTrip" data-id="${h(t.id)}">Open trip →</button></div>
@@ -1292,17 +1321,28 @@ function confirmSheet({ title, body, ok, danger, action }) {
 const focusFirst = () => { if (matchMedia('(hover:hover)').matches) $('#layer input')?.focus(); };
 
 /* ----- trip ----- */
+/* each different set of people once, taken from the newest trip that had them */
+function pastGroups() {
+  const seen = new Set();
+  return [...trips].reverse().filter(t => {
+    if (t.guests.length < 2) return false;
+    const key = JSON.stringify(t.guests.map(g => g.name.trim().toLowerCase()).sort());
+    return !seen.has(key) && seen.add(key);
+  }).slice(0, 5);
+}
+
 function tripSheet(id) {
   const t = trips.find(x => x.id === id);
-  const f = { name: t?.name || '', date: t?.date || todayISO(), budget: t?.budget || '', err: '' };
+  const f = { name: t?.name || '', date: t?.date || todayISO(), budget: t?.budget || '', group: '', err: '' };
+  const groups = t ? [] : pastGroups();
   openSheet({
     form: f,
-    acts: { copyGroup: () => copyGroup(t) },
+    acts: { copyGroup: () => copyGroup(t), pickGroup: el => { f.group = f.group === el.dataset.id ? '' : el.dataset.id; drawSheet(); } },
     view: () => ({
       title: t ? 'Edit trip' : 'Start a new trip',
       body: `<form data-submit="sheet" id="sf" novalidate><label class="field"><span>Trip name</span><input data-f="name" data-key="name" value="${h(f.name)}" placeholder="e.g. Goa adventure" maxlength="80"></label>
         <div class="two"><label class="field"><span>Trip date</span><input type="date" data-f="date" data-key="date" value="${h(f.date)}"></label>
-        <label class="field"><span>Budget (optional)</span><input type="number" inputmode="decimal" min="0" step="any" data-f="budget" data-key="budget" value="${h(f.budget)}" placeholder="₹0"></label></div><div class="err">${h(f.err)}</div>${t && t.guests.length ? `<button type="button" class="btn soft block" data-act="copyGroup">${icon('users')} New trip with the same people</button>` : ''}</form>`,
+        <label class="field"><span>Budget (optional)</span><input type="number" inputmode="decimal" min="0" step="any" data-f="budget" data-key="budget" value="${h(f.budget)}" placeholder="₹0"></label></div><div class="err">${h(f.err)}</div>${groups.length ? `<div class="field"><span>Reuse a group (optional)</span>${groups.map(g => `<button type="button" class="group" data-act="pickGroup" data-id="${h(g.id)}" data-key="group-${h(g.id)}" aria-pressed="${f.group === g.id}"><span class="grow"><b>${h(g.guests.map(x => x.name).join(', '))}</b><small>${g.guests.length} people · from ${h(g.name)}</small></span><i aria-hidden="true">${f.group === g.id ? '✓' : ''}</i></button>`).join('')}</div>` : ''}${t && t.guests.length ? `<button type="button" class="btn soft block" data-act="copyGroup">${icon('users')} New trip with the same people</button>` : ''}</form>`,
       foot: `<button class="btn" data-act="close">Cancel</button><button class="btn primary" form="sf" type="submit">${t ? 'Save changes' : 'Start trip'}</button>`
     }),
     submit: () => {
@@ -1312,8 +1352,10 @@ function tripSheet(id) {
       closeSheet();
       if (t) updateTrip(t.id, x => ({ ...x, ...data }), name !== t.name ? `The trip name was changed from "${t.name}" to "${name}".` : 'Trip details were updated.');
       else {
-        const n = { id: uid(), ...data, meId: null, guests: [], expenses: [], paidSettlements: {}, history: [log(`Trip "${name}" was created.`)] };
-        trips = [...trips, n]; save(); goTrip(n.id, 'people');
+        const from = trips.find(x => x.id === f.group);
+        const n = { id: uid(), ...data, meId: from ? from.meId : null, guests: from ? from.guests.map(g => ({ ...g })) : [], expenses: [], paidSettlements: {}, history: [log(from ? `Trip "${name}" was created with the members of "${from.name}".` : `Trip "${name}" was created.`)] };
+        trips = [...trips, n]; save(); goTrip(n.id, from ? 'expenses' : 'people');
+        if (from) toast(`Trip started with ${n.guests.length} people`);
       }
     }
   });
