@@ -123,7 +123,7 @@ textarea{font-family:ui-monospace,monospace;font-size:calc(12px*var(--fs))!impor
 /* expense form */
 .item{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;background:var(--surface-2)}
 .item input{background:var(--surface)!important}
-.item .row input[type=number]{width:104px;flex:none}
+.item .row input[data-calc]{width:104px;flex:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:3px 11px 3px 4px;min-height:36px;font-size:calc(13px*var(--fs));font-weight:600;color:var(--muted);max-width:100%;transition:background .15s,border-color .15s,transform .12s}
 .chip:active{transform:scale(.95)}.chip .av{opacity:.45}
@@ -310,10 +310,6 @@ form[data-submit=quick]{animation:rise .25s cubic-bezier(.2,.8,.2,1)}
 .amount-box .cur{font-size:calc(24px*var(--fs));font-weight:800;color:var(--muted)}
 .amount-box input[data-f=amount]{border:0!important;background:transparent!important;box-shadow:none!important;font-size:calc(34px*var(--fs));font-weight:800;width:100%;min-width:0;padding:0;text-align:left;font-variant-numeric:tabular-nums}
 .amount-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
-.pad.closed{display:none}
-.pad button{height:46px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:calc(20px*var(--fs));font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .08s,background .15s}
-.pad button:active{transform:scale(.94);background:var(--accent-soft)}
 .cats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .cats button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:14px;border:2px solid transparent;min-width:0;touch-action:manipulation;transition:border-color .2s,background .2s,transform .1s}
 .cats button.on{border-color:var(--accent);background:var(--accent-soft)}.cats button:active{transform:scale(.95)}
@@ -365,6 +361,22 @@ html[data-contrast=high] .card.trip:is(.b-ok,.b-mid,.b-low){border-color:var(--s
 .group i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800}
 .group[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.group[aria-pressed=true] i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media(max-width:420px){html:not([data-text=normal]) .two:has(input[type=date]){grid-template-columns:minmax(0,1fr)}}
+.seg.slid::before,.bnav.slid::before{content:"";position:absolute;left:0;top:0;width:var(--tw);height:var(--th);transform:translate3d(var(--tx),var(--ty),0);pointer-events:none}
+.seg.gliding::before,.bnav.gliding::before{transition:transform .34s cubic-bezier(.3,.8,.25,1),width .34s cubic-bezier(.3,.8,.25,1),height .34s cubic-bezier(.3,.8,.25,1)}
+.seg.slid::before{border-radius:9px;background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+html[data-theme=dark] .seg.slid::before{background:#25344a;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 1px 4px rgba(0,0,0,.4)}
+.seg.slid button{position:relative;z-index:1}
+html[data-theme] .seg.slid button.on{background:transparent;box-shadow:none}
+.bnav.slid::before{border-radius:99px;background:var(--accent-soft)}
+.bnav.slid button:not(.fab){position:relative;z-index:1}
+.bnav.slid button.on:not(.fab) svg{background:transparent}
+.calcbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;animation:fade .18s}
+.calcbar .ops{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%}
+.calcbar button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font-size:calc(20px*var(--fs));font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.calcbar button:active{background:var(--accent-soft);transform:scale(.95)}
+.calcbar button[data-op="="]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.calcbar output{width:100%;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:calc(15px*var(--fs))}.calcbar output:empty{display:none}
+@media(max-width:350px){.cats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -384,7 +396,24 @@ const THEME_KEY = 'shareFareTheme_v1';
 const CATEGORIES = ['Food', 'Travel', 'Accommodation', 'Shopping', 'Activities', 'Other'];
 
 const uid = () => '_' + Math.random().toString(36).slice(2, 11);
-const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+/* number fields accept sums such as 30+40, 120×3 or 900÷4. No eval: a tiny parser with the usual order of operations */
+const SUM_CHARS = /^[\d.+\-*/×÷−xX,\s₹]+$/;
+function calc(v) {
+  const s = String(v).replace(/[,\s₹]/g, '').replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/[+\-*/]+$/, '');
+  const tk = s.match(/\d+\.?\d*|\.\d+|[+\-*/]/g);
+  if (!tk || tk.join('') !== s) return null;
+  let i = 0;
+  const value = () => { const x = tk[i++]; return x === '-' ? -value() : x === '+' ? value() : /\d/.test(x || '') ? parseFloat(x) : NaN; };
+  const term = () => { let a = value(); while (tk[i] === '*' || tk[i] === '/') a = tk[i++] === '*' ? a * value() : a / value(); return a; };
+  let r = term();
+  while (tk[i] === '+' || tk[i] === '-') r = tk[i++] === '+' ? r + term() : r - term();
+  return i === tk.length && Number.isFinite(r) ? Math.round((r + Number.EPSILON) * 100) / 100 : null;
+}
+const isSum = v => /\d\s*[+\-*/×÷−xX]/.test(String(v));
+const num = v => {
+  if (typeof v === 'string' && SUM_CHARS.test(v)) return calc(v) ?? 0;
+  const n = parseFloat(v); return Number.isFinite(n) ? n : 0;
+};
 const toP = v => Math.round(num(v) * 100);
 const rupees = p => p / 100;
 const sum = a => a.reduce((s, v) => s + v, 0);
@@ -478,15 +507,6 @@ function summaries(trip) {
 
 /* Greedy minimum-transfer plan: largest debtor pays largest creditor first */
 const SETTLED_UNDER = 100; // paise: leftovers below ₹1 come from rounding
-const cleanAmount = v => {
-  const [whole, ...rest] = String(v).replace(/[^\d.]/g, '').split('.');
-  return whole.slice(0, 9) + (rest.length ? '.' + rest.join('').slice(0, 2) : '');
-};
-const pressKey = (v, k) => {
-  if (k === 'del') return v.slice(0, -1);
-  if (k === '.') return v.includes('.') ? v : (v || '0') + '.';
-  return cleanAmount(v === '0' ? k : v + k);
-};
 function settle(trip, min = SETTLED_UNDER) {
   if (!trip || trip.guests.length < 2) return [];
   const s = summaries(trip), debt = [], cred = [];
@@ -766,13 +786,43 @@ function transition(apply, from) {
     { duration: 550, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
 }
 
+/* the highlight of a toggle or of the bottom bar glides to the new choice */
+const SLIDERS = '.seg,.bnav';
+const sliderKey = s => [...s.querySelectorAll(':scope>button')].map(b => b.dataset.act + b.dataset.v).join();
+function spotOf(s) {
+  const b = s.querySelector(':scope>button.on');
+  if (!b || !b.offsetWidth) return null;
+  if (!s.classList.contains('bnav')) return { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight };
+  const icon = getComputedStyle(b.querySelector('svg')), w = parseFloat(icon.width) + 28;
+  return { x: b.offsetLeft + (b.offsetWidth - w) / 2, y: b.offsetTop + parseFloat(getComputedStyle(b).paddingTop), w, h: parseFloat(icon.height) + 6 };
+}
+const putThumb = (s, p) => Object.entries(p).forEach(([k, v]) => s.style.setProperty('--t' + k, v + 'px'));
+const thumbSpots = el => new Map([...el.querySelectorAll(SLIDERS)].map(s => [sliderKey(s), spotOf(s)]));
+const resized = 'ResizeObserver' in window ? new ResizeObserver(list => list.forEach(({ target }) => {
+  const s = target.closest(SLIDERS), p = s && spotOf(s);
+  if (p) { s.classList.add('slid'); putThumb(s, p); }
+})) : null;
+function slideThumbs(el, was) {
+  if (!resized) return;
+  el.querySelectorAll(SLIDERS).forEach(s => {
+    const to = spotOf(s), from = was.get(sliderKey(s));
+    if (to) {
+      putThumb(s, from || to); s.classList.add('slid');
+      if (from) { s.getBoundingClientRect(); s.classList.add('gliding'); putThumb(s, to); }
+    }
+    s.querySelectorAll(':scope>button').forEach(b => resized.observe(b));
+  });
+}
+
 /* keep typing position when a region is re-drawn */
 function paint(el, html) {
   const a = document.activeElement, key = a && el.contains(a) ? a.dataset.key : null;
   let pos = null;
   if (key) { try { pos = a.selectionStart; } catch { pos = null; } }
   const scrolls = [...el.querySelectorAll('[data-scroll]')].map(x => [x.dataset.scroll, x.scrollTop, x.scrollLeft]);
+  const thumbs = thumbSpots(el);
   el.innerHTML = html;
+  slideThumbs(el, thumbs);
   scrolls.forEach(([k, t, l]) => { const x = el.querySelector(`[data-scroll="${k}"]`); if (x) { x.scrollTop = t; x.scrollLeft = l; } });
   if (key) {
     const x = el.querySelector(`[data-key="${CSS.escape(key)}"]`);
@@ -986,7 +1036,7 @@ function quickAdd(t) {
   return `<form class="card" data-submit="quick" style="margin-bottom:14px" novalidate>
     <div class="card-h"><h2>Quick add <small class="muted">· equal split</small></h2>${wide.matches ? '' : ib('quickClose', 'x', 'Close quick add', '', 'sm')}</div>
     <label class="field"><input data-input="quick.desc" data-key="qd" value="${h(q.desc)}" placeholder="What was it for?" aria-label="Description"></label>
-    <div class="two"><input type="number" inputmode="decimal" step="any" data-input="quick.amt" data-key="qa" value="${h(q.amt)}" placeholder="Amount (₹)" aria-label="Amount">
+    <div class="two"><input type="text" inputmode="decimal" autocomplete="off" data-calc data-input="quick.amt" data-key="qa" value="${h(q.amt)}" placeholder="Amount (₹)" aria-label="Amount">
     <select data-input="quick.payer" data-key="qp" aria-label="Paid by">${t.guests.map(g => `<option value="${h(g.id)}"${sel(g.id, q.payer)}>${h(g.name)} paid</option>`).join('')}</select></div>
     <div class="hints" id="qHint">${quickHint(t)}</div><div class="err">${h(q.err)}</div>
     <div class="two" style="margin-top:10px"><button class="btn primary" type="submit">Add</button><button class="btn" type="button" data-act="addExpense">More options…</button></div></form>`;
@@ -1342,7 +1392,7 @@ function tripSheet(id) {
       title: t ? 'Edit trip' : 'Start a new trip',
       body: `<form data-submit="sheet" id="sf" novalidate><label class="field"><span>Trip name</span><input data-f="name" data-key="name" value="${h(f.name)}" placeholder="e.g. Goa adventure" maxlength="80"></label>
         <div class="two"><label class="field"><span>Trip date</span><input type="date" data-f="date" data-key="date" value="${h(f.date)}"></label>
-        <label class="field"><span>Budget (optional)</span><input type="number" inputmode="decimal" min="0" step="any" data-f="budget" data-key="budget" value="${h(f.budget)}" placeholder="₹0"></label></div><div class="err">${h(f.err)}</div>${groups.length ? `<div class="field"><span>Reuse a group (optional)</span>${groups.map(g => `<button type="button" class="group" data-act="pickGroup" data-id="${h(g.id)}" data-key="group-${h(g.id)}" aria-pressed="${f.group === g.id}"><span class="grow"><b>${h(g.guests.map(x => x.name).join(', '))}</b><small>${g.guests.length} people · from ${h(g.name)}</small></span><i aria-hidden="true">${f.group === g.id ? '✓' : ''}</i></button>`).join('')}</div>` : ''}${t && t.guests.length ? `<button type="button" class="btn soft block" data-act="copyGroup">${icon('users')} New trip with the same people</button>` : ''}</form>`,
+        <label class="field"><span>Budget (optional)</span><input type="text" inputmode="decimal" autocomplete="off" data-calc data-f="budget" data-key="budget" value="${h(f.budget)}" placeholder="₹0"></label></div><div class="err">${h(f.err)}</div>${groups.length ? `<div class="field"><span>Reuse a group (optional)</span>${groups.map(g => `<button type="button" class="group" data-act="pickGroup" data-id="${h(g.id)}" data-key="group-${h(g.id)}" aria-pressed="${f.group === g.id}"><span class="grow"><b>${h(g.guests.map(x => x.name).join(', '))}</b><small>${g.guests.length} people · from ${h(g.name)}</small></span><i aria-hidden="true">${f.group === g.id ? '✓' : ''}</i></button>`).join('')}</div>` : ''}${t && t.guests.length ? `<button type="button" class="btn soft block" data-act="copyGroup">${icon('users')} New trip with the same people</button>` : ''}</form>`,
       foot: `<button class="btn" data-act="close">Cancel</button><button class="btn primary" form="sf" type="submit">${t ? 'Save changes' : 'Start trip'}</button>`
     }),
     submit: () => {
@@ -1462,7 +1512,6 @@ function expenseSheet(id, copy) {
     catTouched: !!old
   };
   const touch = matchMedia('(pointer:coarse)').matches;
-  f.pad = touch && !old;
   if (old?.paidBy) Object.assign(f.multi, old.paidBy);
   if (old && ['amounts', 'percentages', 'shares'].includes(old.splitType)) Object.assign(f.detail, old.splitDetails);
 
@@ -1520,17 +1569,17 @@ function expenseSheet(id, copy) {
     if (f.splitType === 'itemized') {
       return `<p class="muted" style="font-size:calc(13px*var(--fs));margin-bottom:8px">Tap names to choose who had each item. Tax, tip and discount follow what each person ordered.</p>
       ${f.items.map((it, i) => `<div class="item"><div class="row" style="gap:6px"><input data-item="${h(it.id)}" data-prop="name" data-key="in${h(it.id)}" value="${h(it.name)}" placeholder="Item ${i + 1}" aria-label="Item name">
-        <input type="number" inputmode="decimal" step="any" min="0" data-item="${h(it.id)}" data-prop="price" data-key="ip${h(it.id)}" value="${h(it.price)}" placeholder="₹ 0" aria-label="Item price">${ib('delItem', 'trash', 'Remove item', `data-id="${h(it.id)}"`, 'sm danger')}</div>
+        <input type="text" inputmode="decimal" autocomplete="off" data-calc data-item="${h(it.id)}" data-prop="price" data-key="ip${h(it.id)}" value="${h(it.price)}" placeholder="₹ 0" aria-label="Item price">${ib('delItem', 'trash', 'Remove item', `data-id="${h(it.id)}"`, 'sm danger')}</div>
         <div class="chips">${t.guests.map(g => `<button type="button" class="chip${it.assignedTo.includes(g.id) ? ' on' : ''}" data-act="assign" data-id="${h(it.id)}" data-g="${h(g.id)}" aria-pressed="${it.assignedTo.includes(g.id)}">${avatar(g.name, 'sm')}<span class="trunc">${h(g.name)}</span></button>`).join('')}
         <button type="button" class="chip text" data-act="assignAll" data-id="${h(it.id)}">${it.assignedTo.length === all.length ? 'Clear' : 'Everyone'}</button></div>
         ${it.assignedTo.length ? '' : '<div class="err">No one selected for this item</div>'}</div>`).join('')}
       <button type="button" class="btn soft block" data-act="addItem">${icon('plus')} Add item</button>
-      <div class="three" style="margin-top:10px">${[['tax', 'Tax'], ['tip', 'Tip'], ['discount', 'Discount']].map(([k, l]) => `<label class="field"><span>${l} (₹)</span><input type="number" inputmode="decimal" step="any" min="0" data-f="${k}" data-key="${k}" value="${h(f[k])}" placeholder="0"></label>`).join('')}</div>`;
+      <div class="three" style="margin-top:10px">${[['tax', 'Tax'], ['tip', 'Tip'], ['discount', 'Discount']].map(([k, l]) => `<label class="field"><span>${l} (₹)</span><input type="text" inputmode="decimal" autocomplete="off" data-calc data-f="${k}" data-key="${k}" value="${h(f[k])}" placeholder="0"></label>`).join('')}</div>`;
     }
     return `<div class="row" style="justify-content:flex-end"><button type="button" class="btn small" data-act="splitAll">${f.splitWith.length === all.length ? 'Select none' : 'Select all'}</button></div>` + t.guests.map(g => {
       const inc = f.splitWith.includes(g.id);
       return `<div class="line"><label class="row grow"><input type="checkbox" data-act="toggle" data-g="${h(g.id)}"${inc ? ' checked' : ''}>${avatar(g.name, 'sm')}<span class="trunc">${h(g.name)}</span></label>
-      ${inc && f.splitType !== 'equally' ? `<span class="money"><input type="number" inputmode="decimal" step="any" min="0" data-detail="${h(g.id)}" data-key="d${h(g.id)}" value="${h(f.detail[g.id] ?? '')}" placeholder="${f.splitType === 'amounts' ? '₹ 0' : f.splitType === 'shares' ? '0 ×' : '0 %'}" aria-label="${h(g.name)} ${f.splitType}">${f.splitType === 'shares' ? '' : `<button type="button" class="btn small" data-act="fill" data-g="${h(g.id)}">Fill</button>`}</span>` : ''}</div>`;
+      ${inc && f.splitType !== 'equally' ? `<span class="money"><input type="text" inputmode="decimal" autocomplete="off" data-calc data-detail="${h(g.id)}" data-key="d${h(g.id)}" value="${h(f.detail[g.id] ?? '')}" placeholder="${f.splitType === 'amounts' ? '₹ 0' : f.splitType === 'shares' ? '0 ×' : '0 %'}" aria-label="${h(g.name)} ${f.splitType}">${f.splitType === 'shares' ? '' : `<button type="button" class="btn small" data-act="fill" data-g="${h(g.id)}">Fill</button>`}</span>` : ''}</div>`;
     }).join('');
   };
 
@@ -1541,15 +1590,14 @@ function expenseSheet(id, copy) {
       return {
         title: old && !copy ? 'Edit expense' : 'Add an expense',
         body: `<form data-submit="sheet" id="sf" novalidate>
-        <div class="amount-box">${itemized ? '<span class="muted">The amount is added up from your items below.</span>' : `<span class="cur">₹</span><input type="text" inputmode="${touch ? 'none' : 'decimal'}" autocomplete="off" data-f="amount" data-key="amount" value="${h(f.amount)}" placeholder="0" aria-label="Amount">`}</div>
-        ${touch && !itemized ? `<div class="pad${f.pad ? '' : ' closed'}">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map(k => `<button type="button" data-act="key" data-v="${k}" aria-label="${k === 'del' ? 'Delete digit' : k}">${k === 'del' ? '⌫' : k}</button>`).join('')}</div>` : ''}
+        <div class="amount-box">${itemized ? '<span class="muted">The amount is added up from your items below.</span>' : `<span class="cur">₹</span><input type="text" inputmode="decimal" autocomplete="off" data-calc data-f="amount" data-key="amount" value="${h(f.amount)}" placeholder="0" aria-label="Amount">`}</div>
         <label class="field"><span>Description</span><input data-f="desc" data-key="desc" value="${h(f.desc)}" placeholder="What was it for?" maxlength="120" autocomplete="off" enterkeyhint="done"></label>
         <div class="hints" id="xHint">${hints()}</div>
         <div class="field"><span>Category</span><div class="cats">${CATEGORIES.map(c => `<button type="button" data-act="setCat" data-v="${c}" class="${f.category === c ? 'on' : ''}" aria-pressed="${f.category === c}" style="--c:${catMeta(c)[1]}"><span class="cat">${catMeta(c)[0]}</span><small>${c === 'Accommodation' ? 'Stay' : c}</small></button>`).join('')}</div></div>
         <label class="field"><span>Date</span><input type="date" data-f="date" data-key="date" value="${h(f.date)}"></label>
         <div class="field"><span>Paid by</span><div class="seg block">${['single', 'multiple'].map(m => `<button type="button" data-act="payerMode" data-v="${m}"${on(f.payerMode === m)}>${m} payer</button>`).join('')}</div></div>
         ${f.payerMode === 'single' ? `<label class="field"><select data-f="paidById" data-key="paidById" aria-label="Paid by">${t.guests.map(g => `<option value="${h(g.id)}"${sel(g.id, f.paidById)}>${h(g.name)}</option>`).join('')}</select></label>`
-          : `<div class="field">${t.guests.map(g => `<div class="line">${avatar(g.name, 'sm')}<span class="grow trunc">${h(g.name)}</span><span class="money"><input type="number" inputmode="decimal" step="any" min="0" data-multi="${h(g.id)}" data-key="m${h(g.id)}" value="${h(f.multi[g.id] ?? '')}" placeholder="₹ 0" aria-label="${h(g.name)} paid"></span></div>`).join('')}<b id="xPaid" class="num" style="display:block;text-align:right;font-size:calc(13px*var(--fs))">${l.paid}</b></div>`}
+          : `<div class="field">${t.guests.map(g => `<div class="line">${avatar(g.name, 'sm')}<span class="grow trunc">${h(g.name)}</span><span class="money"><input type="text" inputmode="decimal" autocomplete="off" data-calc data-multi="${h(g.id)}" data-key="m${h(g.id)}" value="${h(f.multi[g.id] ?? '')}" placeholder="₹ 0" aria-label="${h(g.name)} paid"></span></div>`).join('')}<b id="xPaid" class="num" style="display:block;text-align:right;font-size:calc(13px*var(--fs))">${l.paid}</b></div>`}
         <div class="field"><span>Split method</span><div class="seg block">${['equally', 'amounts', 'percentages', 'shares', 'itemized'].map(m => `<button type="button" data-act="splitType" data-v="${m}"${on(f.splitType === m)}>${m}</button>`).join('')}</div></div>
         ${rows()}
         <b id="xSplit" class="num" style="display:block;text-align:right;font-size:calc(13px*var(--fs));margin-top:6px">${l.split}</b>
@@ -1558,12 +1606,6 @@ function expenseSheet(id, copy) {
       };
     },
     acts: {
-      key: el => {
-        f.amount = pressKey(f.amount, el.dataset.v);
-        const input = $('#layer [data-f=amount]');
-        if (input) { input.value = f.amount; input.scrollLeft = input.scrollWidth; }
-        buzz(); refresh();
-      },
       setCat: el => { f.category = el.dataset.v; f.catTouched = true; markCategory(); refresh(); },
       useName: el => { f.desc = el.dataset.v; const input = $('#layer [data-f=desc]'); if (input) input.value = f.desc; refresh(); },
       usePayer: el => { f.paidById = el.dataset.g; drawSheet(); },
@@ -1614,7 +1656,7 @@ function expenseSheet(id, copy) {
       }
       const data = {
         description: f.desc.trim(), amount: rupees(tot), date: f.date, paidById, paidBy, splitWith, category: f.category, splitType: f.splitType, splitDetails: details,
-        items: itemized ? f.items.filter(i => toP(i.price) > 0) : [], tax: itemized ? num(f.tax) : 0, tip: itemized ? num(f.tip) : 0, discount: itemized ? num(f.discount) : 0
+        items: itemized ? f.items.filter(i => toP(i.price) > 0).map(i => ({ ...i, price: String(rupees(toP(i.price))) })) : [], tax: itemized ? num(f.tax) : 0, tip: itemized ? num(f.tip) : 0, discount: itemized ? num(f.discount) : 0
       };
       if (itemized) {
         const sh = sharesOf({ ...data, id: old?.id || 'x' }, known);
@@ -1626,13 +1668,6 @@ function expenseSheet(id, copy) {
       else addExpense(data);
     }
   });
-  /* the number pad shows while the amount is being entered and steps aside for other fields */
-  sheet.focused = target => {
-    const pad = $('#layer .pad');
-    if (!pad || target.closest('.pad') || !target.matches('input,select,textarea')) return;
-    f.pad = target.dataset.f === 'amount';
-    pad.classList.toggle('closed', !f.pad);
-  };
   if (!old && !touch) $('#layer [data-f=amount]')?.focus();
 }
 function addExpense(data) {
@@ -1687,7 +1722,7 @@ function paymentSheet(x) {
     form: f,
     view: () => ({
       title: 'Log payment',
-      body: `<form data-submit="sheet" id="sf" novalidate><p style="margin-bottom:12px">Record a payment from <b>${h(from)}</b> to <b>${h(to)}</b>.</p><label class="field"><span>Amount (₹) — lower it for a part payment</span><input type="number" inputmode="decimal" step="any" data-f="amt" data-key="amt" value="${h(f.amt)}"></label><div class="err">${h(f.err)}</div></form>`,
+      body: `<form data-submit="sheet" id="sf" novalidate><p style="margin-bottom:12px">Record a payment from <b>${h(from)}</b> to <b>${h(to)}</b>.</p><label class="field"><span>Amount (₹) — lower it for a part payment</span><input type="text" inputmode="decimal" autocomplete="off" data-calc data-f="amt" data-key="amt" value="${h(f.amt)}"></label><div class="err">${h(f.err)}</div></form>`,
       foot: `<button class="btn" data-act="close">Cancel</button><button class="btn primary" form="sf" type="submit">Log payment</button>`
     }),
     submit: () => {
@@ -1976,14 +2011,15 @@ let downOnScrim = false;
 document.addEventListener('pointerdown', ev => { downOnScrim = ev.target.classList.contains('scrim'); });
 document.addEventListener('click', ev => { if (downOnScrim && ev.target.classList.contains('scrim') && sheet && !sheet.refresh) closeSheet(); });
 
-document.addEventListener('focusin', ev => { if (sheet?.focused && ev.target.closest('#layer')) sheet.focused(ev.target); });
-/* tapping the amount again brings the pad back even if the field kept focus */
-document.addEventListener('click', ev => { if (sheet?.focused && ev.target.matches('#layer [data-f=amount]')) sheet.focused(ev.target); });
 document.addEventListener('input', ev => {
   const el = ev.target, d = el.dataset;
+  if (d.calc !== undefined) {
+    const v = el.value.replace(/[^\d.+\-*/×÷−xX]/g, '');
+    if (v !== el.value) el.value = v;
+    calcBar(el);
+  }
   if (sheet && el.closest('#layer')) {
     const f = sheet.form;
-    if (d.f === 'amount') { const v = cleanAmount(el.value); if (v !== el.value) el.value = v; }
     if (d.f) f[d.f] = el.value;
     else if (d.detail) f.detail[d.detail] = el.value;
     else if (d.multi) f.multi[d.multi] = el.value;
@@ -2143,6 +2179,57 @@ setText(store.get(TEXT_KEY));
 setContrast(store.get(CONTRAST_KEY));
 systemDark.addEventListener('change', () => { if (themePref === 'auto') { setTheme('auto'); render(); drawSheet(); } });
 render();
+
+/* ----- calculator for number fields ----- */
+const OPS = [['+', 'Plus'], ['−', 'Minus'], ['×', 'Times'], ['÷', 'Divide by'], ['=', 'Work it out']];
+let bar = null, barFor = null;
+const dropBar = () => { bar?.remove(); bar = barFor = null; };
+function calcBar(el) {
+  const touch = matchMedia('(pointer:coarse)').matches;
+  if (!touch && !isSum(el.value)) { if (barFor === el) dropBar(); return; }
+  if (barFor !== el || !bar.isConnected) {
+    dropBar();
+    bar = document.createElement('div');
+    bar.className = 'calcbar';
+    bar.innerHTML = (touch ? `<div class="ops">${OPS.map(([k, l]) => `<button type="button" data-op="${k}" aria-label="${l}">${k}</button>`).join('')}</div>` : '') + '<output aria-live="polite"></output>';
+    (el.closest('.amount-box,.two,.three,.line,.item>.row') || el.closest('label') || el).after(bar);
+    barFor = el;
+  }
+  const r = calc(el.value), out = bar.querySelector('output');
+  out.textContent = !isSum(el.value) ? '' : r === null ? 'Check the calculation' : '= ' + r.toLocaleString('en-IN');
+  out.classList.toggle('bad', r === null);
+}
+/* replaces the sum with its answer */
+function solve(el) {
+  const r = isSum(el.value) ? calc(el.value) : null;
+  if (r === null) return;
+  el.value = String(r);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+/* pressing a sign must not take focus away, or the phone keyboard would close */
+document.addEventListener('mousedown', ev => { if (ev.target.closest('.calcbar')) ev.preventDefault(); });
+document.addEventListener('click', ev => {
+  const op = ev.target.closest('[data-op]');
+  if (op && barFor?.isConnected) {
+    const el = barFor;
+    el.focus({ preventScroll: true });
+    if (op.dataset.op === '=') solve(el);
+    else {
+      el.setRangeText(op.dataset.op, el.selectionStart, el.selectionEnd, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    return;
+  }
+  if (barFor && ev.target !== barFor && !ev.target.closest('.calcbar') && document.activeElement !== barFor) dropBar();
+});
+document.addEventListener('focusin', ev => { if (ev.target.dataset?.calc !== undefined) calcBar(ev.target); });
+document.addEventListener('focusout', ev => {
+  const el = ev.target;
+  if (el.dataset?.calc === undefined) return;
+  setTimeout(() => { if (el.isConnected && document.activeElement !== el) solve(el); }, 0);
+  /* wait before removing, so the button being tapped does not move under the finger */
+  setTimeout(() => { if (barFor === el && document.activeElement !== el) dropBar(); }, 350);
+});
 </script>
 </body>
 </html>
