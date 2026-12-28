@@ -356,10 +356,6 @@ html[data-theme] .card.trip:is(.b-ok,.b-mid,.b-low){--tint:color-mix(in srgb,var
 .budget b{display:inline-flex;align-items:center;gap:6px;color:var(--ink,var(--st))}
 .budget b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--st)}
 html[data-contrast=high] .card.trip:is(.b-ok,.b-mid,.b-low){border-color:var(--st)}
-.group{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;color:var(--text)}
-.group .grow{min-width:0}.group b,.group small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.group b{font-size:calc(14px*var(--fs))}.group small{font-size:calc(12px*var(--fs));color:var(--muted)}
-.group i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800}
-.group[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.group[aria-pressed=true] i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media(max-width:420px){html:not([data-text=normal]) .two:has(input[type=date]){grid-template-columns:minmax(0,1fr)}}
 .seg.slid::before,.bnav.slid::before{content:"";position:absolute;left:0;top:0;width:var(--tw);height:var(--th);transform:translate3d(var(--tx),var(--ty),0);pointer-events:none}
 .seg.gliding::before,.bnav.gliding::before{transition:transform .34s cubic-bezier(.3,.8,.25,1),width .34s cubic-bezier(.3,.8,.25,1),height .34s cubic-bezier(.3,.8,.25,1)}
@@ -377,6 +373,10 @@ html[data-theme] .seg.slid button.on{background:transparent;box-shadow:none}
 .calcbar button[data-op="="]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .calcbar output{width:100%;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:calc(15px*var(--fs))}.calcbar output:empty{display:none}
 @media(max-width:350px){.cats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kind{display:inline-block;padding:1px 8px;margin-right:4px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);font-weight:700;font-size:calc(11px*var(--fs))}
+.danger-zone{border-top:1px solid var(--line);padding-top:14px}
+.btn.destroy:disabled{opacity:.45;cursor:not-allowed}
+.two:has(>select[hidden]){grid-template-columns:minmax(0,1fr)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -579,12 +579,22 @@ function removeGuestFrom(trip, id) {
 }
 
 /* Accept data from storage / import without ever crashing the UI */
+/* what is being tracked: label, the word used in sentences, and an example name */
+const KINDS = {
+  trip: ['Trip', 'trip', 'Goa adventure'], itinerary: ['Itinerary', 'itinerary', 'Kerala 4-day plan'], expense: ['Shared expense', 'group', 'Office lunch'],
+  personal: ['Personal', 'list', 'My monthly spends'], other: ['Other', 'group', 'Flat 302']
+};
+const kindOf = t => Object.prototype.hasOwnProperty.call(KINDS, t?.kind) ? t.kind : 'trip';
+const nounOf = t => KINDS[kindOf(t)][1];
+/* a personal list with one person has nobody to split with or settle */
+const isSolo = t => kindOf(t) === 'personal' && t.guests.length < 2;
 function normalizeTrip(t) {
   if (!t || typeof t !== 'object') return null;
   const arr = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
   return {
     ...t,
     id: String(t.id || uid()),
+    kind: kindOf(t),
     name: String(t.name || 'Untitled trip'),
     date: t.date || todayISO(),
     budget: Math.max(0, num(t.budget)),
@@ -874,7 +884,7 @@ function homeView() {
     spend += s.share; if (n > 0) owed += n; else owe -= n;
   });
   const list = trips.map(t => ({ t, p: progressOf(t) }))
-    .filter(({ p }) => S.homeTab === 'All' || (S.homeTab === 'Active' ? !p.isSettled || p.isNew : p.isSettled && !p.isNew));
+    .filter(({ t, p }) => S.homeTab === 'All' || (S.homeTab === 'Active' ? isSolo(t) || !p.isSettled || p.isNew : !isSolo(t) && p.isSettled && !p.isNew));
   const net = owed - owe;
   return `<header class="appbar"><div class="in"><div class="brand"><span class="logo">₹</span><span class="trunc">ShareFare</span></div>${headerActions()}</div></header>
   <main class="wrap">
@@ -882,16 +892,16 @@ function homeView() {
     <div class="stats"><div class="stat"><span>Owed to you</span><b>${money(owed, 0)}</b></div><div class="stat"><span>You owe</span><b>${money(owe, 0)}</b></div><div class="stat"><span>Lifetime spend</span><b>${money(spend, 0)}</b></div></div></section>` : '<span></span>'}
   ${backupNotice()}
   <div class="toolbar">${trips.length ? `<div class="seg">${['Active', 'Settled', 'All'].map(x => `<button data-act="homeTab" data-v="${x}"${on(S.homeTab === x)}>${x}</button>`).join('')}</div>
-    <button class="btn primary newtrip" data-act="newTrip">${icon('plus')} New trip</button>` : ''}</div>
-  <div class="grid">${!trips.length ? `<div class="card empty"><div class="art">${icon('flag')}</div><h3>Your journey begins here</h3><p>Create a trip to track expenses, see balances and settle up with your group.</p><button class="btn primary" data-act="newTrip">${icon('plus')} Create first trip</button></div>`
-    : !list.length ? `<div class="empty">No trips in “${S.homeTab}”.</div>` : list.map(tripCard).join('')}</div>
+    <button class="btn primary newtrip" data-act="newTrip">${icon('plus')} New</button>` : ''}</div>
+  <div class="grid">${!trips.length ? `<div class="card empty"><div class="art">${icon('flag')}</div><h3>Your journey begins here</h3><p>Track a trip, an itinerary, a shared expense or your own spending.</p><button class="btn primary" data-act="newTrip">${icon('plus')} Create your first one</button></div>`
+    : !list.length ? `<div class="empty">Nothing in “${S.homeTab}”.</div>` : list.map(tripCard).join('')}</div>
   ${overview()}
   </main>`;
 }
 
 /* the bigger picture: every trip added together, people matched by name */
 function overview() {
-  const used = trips.filter(t => t.expenses.length);
+  const used = trips.filter(t => t.expenses.length && !isSolo(t));
   if (used.length < 2) return '';
   const people = {}, months = {};
   used.forEach(t => {
@@ -907,10 +917,10 @@ function overview() {
   const change = before ? Math.round((last - before) / before * 100) : 0;
   const oneYear = new Set(keys.map(k => k.slice(0, 4))).size === 1;
   const monthName = k => fmtDate(k + '-01', { month: 'short' }) + (oneYear ? '' : ' ’' + k.slice(2, 4));
-  return `<div class="overview"><section class="card"><div class="card-h"><h2>Balances across all trips</h2></div>
+  return `<div class="overview"><section class="card"><div class="card-h"><h2>Balances across everything</h2></div>
     ${list.map(p => `<div class="person">${avatar(p.name, 'sm')}<div class="grow"><div class="row between"><b class="trunc">${h(p.name)}</b><b class="num ${p.net >= 100 ? 'good' : p.net <= -100 ? 'bad' : 'muted'}">${Math.abs(p.net) >= 100 ? signed(p.net) : 'Settled'}</b></div>
-      <div class="meter"><i style="width:${Math.abs(p.net) / max * 100}%;background:var(--${p.net >= 0 ? 'good' : 'bad'})"></i></div><small class="muted">Total share ${money(p.share, 0)} · ${p.trips} trip${p.trips > 1 ? 's' : ''}</small></div></div>`).join('')}
-    <small class="muted" style="display:block;margin-top:8px">Green gets back, red owes. People are matched by name. Record payments inside each trip.</small></section>
+      <div class="meter"><i style="width:${Math.abs(p.net) / max * 100}%;background:var(--${p.net >= 0 ? 'good' : 'bad'})"></i></div><small class="muted">Total share ${money(p.share, 0)} · in ${p.trips} ${p.trips > 1 ? 'entries' : 'entry'}</small></div></div>`).join('')}
+    <small class="muted" style="display:block;margin-top:8px">Green gets back, red owes. People are matched by name. Record payments inside each one.</small></section>
   ${keys.length > 1 ? `<section class="card"><div class="card-h"><h2>Monthly spending</h2>${change ? `<span class="tag ${change < 0 ? 'good' : ''}">${monthName(keys[keys.length - 1])} ${change > 0 ? '▲' : '▼'} ${Math.abs(change)}% vs ${monthName(keys[keys.length - 2])}</span>` : ''}</div>
     ${plot({ rows: keys.map(monthName), series: [{ name: '', color: 'var(--accent)', values: keys.map(k => months[k]) }] })}</section>` : ''}</div>`;
 }
@@ -947,14 +957,14 @@ function tripCard({ t, p }) {
   const open = S.expanded === t.id, n = t.expenses.filter(e => !e.isSettlement).length;
   const b = budgetState(t);
   return `<article class="card trip${b ? ' b-' + b.cls : ''}" data-act="openTrip" data-id="${h(t.id)}">
-    <div class="row"><div class="grow"><h2 class="trunc" style="font-size:calc(19px*var(--fs))">${h(t.name)}</h2><small class="muted">${fmtDate(t.date)}</small></div>
+    <div class="row"><div class="grow"><h2 class="trunc" style="font-size:calc(19px*var(--fs))">${h(t.name)}</h2><small class="muted"><span class="kind">${KINDS[kindOf(t)][0]}</span> ${fmtDate(t.date)}</small></div>
       ${sparkline(t)}<div style="text-align:right"><small class="muted">Total cost</small><div class="num" style="font-weight:800;font-size:calc(17px*var(--fs))">${money(spendOf(t), 0)}</div></div></div>
     <div class="row between" style="margin:14px 0">${t.guests.length ? `<div class="avs">${t.guests.slice(0, 4).map(g => avatar(g.name, 'sm')).join('')}${t.guests.length > 4 ? `<span class="av sm" style="background:#5d657c">+${t.guests.length - 4}</span>` : ''}</div>` : '<small class="muted">No guests yet</small>'}<span class="tag">${n} expense${n === 1 ? '' : 's'}</span></div>
     ${b ? `<div class="budget"><b>${b.label}</b><span>${b.text}</span></div>` : ''}
-    ${t.expenses.length ? `<div class="row between" style="margin-bottom:5px;font-size:calc(13px*var(--fs))"><b class="${p.isSettled ? 'good' : ''}">${p.isSettled ? 'All settled up' : money(p.remaining) + ' to settle'}</b><span class="muted">${Math.floor(p.progress)}% settled</span></div>` : '<div class="muted" style="margin-bottom:5px;font-size:calc(13px*var(--fs))">No expenses logged yet</div>'}
-    <div class="bar"><i class="${p.isSettled ? 'done' : ''}" style="width:${p.progress}%"></i></div>
-    <div class="actions">${ib('editTrip', 'edit', 'Edit trip', `data-id="${h(t.id)}"`, 'sm')}${ib('deleteTrip', 'trash', 'Delete trip', `data-id="${h(t.id)}"`, 'sm danger')}
-      <button class="btn small" data-act="expand" data-id="${h(t.id)}" aria-expanded="${open}">${open ? 'Hide' : 'Who owes?'}</button><button class="btn small soft" data-act="openTrip" data-id="${h(t.id)}">Open trip →</button></div>
+    ${isSolo(t) ? '' : t.expenses.length ? `<div class="row between" style="margin-bottom:5px;font-size:calc(13px*var(--fs))"><b class="${p.isSettled ? 'good' : ''}">${p.isSettled ? 'All settled up' : money(p.remaining) + ' to settle'}</b><span class="muted">${Math.floor(p.progress)}% settled</span></div>` : '<div class="muted" style="margin-bottom:5px;font-size:calc(13px*var(--fs))">No expenses logged yet</div>'}
+    ${isSolo(t) ? '' : `<div class="bar"><i class="${p.isSettled ? 'done' : ''}" style="width:${p.progress}%"></i></div>`}
+    <div class="actions">${ib('editTrip', 'edit', 'Edit', `data-id="${h(t.id)}"`, 'sm')}${ib('deleteTrip', 'trash', 'Delete', `data-id="${h(t.id)}"`, 'sm danger')}
+      ${isSolo(t) ? '' : `<button class="btn small" data-act="expand" data-id="${h(t.id)}" aria-expanded="${open}">${open ? 'Hide' : 'Who owes?'}</button>`}<button class="btn small soft" data-act="openTrip" data-id="${h(t.id)}">Open →</button></div>
     ${open ? `<div class="plan">${settle(t).length ? planRows(t, settle(t)) : '<p class="good" style="text-align:center;font-weight:700">No pending debts</p>'}</div>` : ''}
   </article>`;
 }
@@ -967,16 +977,20 @@ function tripView(t) {
   const tabs = [['expenses', 'Expenses', 'list'], ['people', 'People', 'users'], ['settle', 'Settle', 'swap'], ['insights', 'Insights', 'pie']];
   const tab = wide.matches && S.tab === 'people' ? 'expenses' : S.tab;
   const btn = ([id, label, ic], withIcon) => `<button data-act="tab" data-v="${id}"${on(tab === id)}>${withIcon ? icon(ic) : ''}${label}</button>`;
-  const quick = t.guests.length > 1 ? quickAdd(t) : '';
-  return `<header class="appbar"><div class="in">${ib('home', 'back', 'Back to all trips')}<div class="ttl"><h1 class="trunc">${h(t.name)}</h1><small>${fmtDate(t.date)}</small></div>${headerActions()}</div>
-  <button type="button" class="mini" data-act="toTop" aria-label="Back to top"><span>Total <b class="num">${money(total)}</b></span><span class="${bal > 0 ? 'good' : bal < 0 ? 'bad' : ''}">${bal > 0 ? 'You are owed ' : bal < 0 ? 'You owe ' : 'All square'}${bal ? `<b class="num">${money(Math.abs(bal))}</b>` : ''}</span></button></header>
+  const solo = isSolo(t);
+  const quick = t.guests.length > 1 || (solo && t.guests.length) ? quickAdd(t) : '';
+  const topCat = solo && Object.entries(t.expenses.reduce((m, e) => { if (!e.isSettlement) m[e.category] = (m[e.category] || 0) + toP(e.amount); return m; }, {})).sort((a, b) => b[1] - a[1])[0];
+  const count = t.expenses.filter(e => !e.isSettlement).length;
+  return `<header class="appbar"><div class="in">${ib('home', 'back', 'Back')}<div class="ttl"><h1 class="trunc">${h(t.name)}</h1><small>${fmtDate(t.date)}</small></div>${headerActions()}</div>
+  <button type="button" class="mini" data-act="toTop" aria-label="Back to top"><span>Total <b class="num">${money(total)}</b></span>${isSolo(t) ? '' : `<span class="${bal > 0 ? 'good' : bal < 0 ? 'bad' : ''}">${bal > 0 ? 'You are owed ' : bal < 0 ? 'You owe ' : 'All square'}${bal ? `<b class="num">${money(Math.abs(bal))}</b>` : ''}</span>`}</button></header>
   <main class="wrap">
   <section class="hero">
-    <div class="hero-row"><div class="grow"><div class="lbl">Total trip cost${budget ? ` of ${money(budget, 0)} budget` : ''}</div><div class="big">${money(total)}</div></div>
+    <div class="hero-row"><div class="grow"><div class="lbl">${solo ? 'Total spent' : `Total ${nounOf(t)} cost`}${budget ? ` of ${money(budget, 0)} budget` : ''}</div><div class="big">${money(total)}</div></div>
     ${budget ? `<svg width="76" height="76" viewBox="0 0 100 100" aria-label="Budget used ${Math.round(pct)}%"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="11"/><circle cx="50" cy="50" r="40" fill="none" stroke="${pct >= 90 ? '#ff8ba0' : pct >= 75 ? '#ffc866' : '#6ee7b7'}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${Math.min(pct, 100) * 2.513} 252" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">${Math.round(pct)}%</text></svg>` : `<button class="btn small" style="background:rgba(255,255,255,.14);border:0;color:#fff" data-act="editTrip" data-id="${h(t.id)}">Set budget</button>`}</div>
     <div class="stats" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
-      <div class="stat"><span>${me ? `Viewing as <select data-change="meId" data-key="meId" aria-label="Viewing as">${t.guests.map(g => `<option value="${h(g.id)}"${sel(g.id, me.id)}>${h(g.name)}</option>`).join('')}</select>` : 'Your balance'}</span><b>${bal > 0 ? 'You are owed ' + money(bal) : bal < 0 ? 'You owe ' + money(-bal) : 'All square'}</b></div>
-      <div class="stat"><span>Top spender</span><b class="trunc">${h(top.name)}</b><span>${top.amt ? money(top.amt, 0) + ' paid' : 'No payments yet'}</span></div>
+      ${solo ? `<div class="stat"><span>Entries</span><b>${count} expense${count === 1 ? '' : 's'}</b></div>
+      <div class="stat"><span>Top category</span><b class="trunc">${h(topCat ? topCat[0] : '—')}</b><span>${topCat ? money(topCat[1], 0) : 'Nothing yet'}</span></div>` : `<div class="stat"><span>${me ? `Viewing as <select data-change="meId" data-key="meId" aria-label="Viewing as">${t.guests.map(g => `<option value="${h(g.id)}"${sel(g.id, me.id)}>${h(g.name)}</option>`).join('')}</select>` : 'Your balance'}</span><b>${bal > 0 ? 'You are owed ' + money(bal) : bal < 0 ? 'You owe ' + money(-bal) : 'All square'}</b></div>
+      <div class="stat"><span>Top spender</span><b class="trunc">${h(top.name)}</b><span>${top.amt ? money(top.amt, 0) + ' paid' : 'No payments yet'}</span></div>`}
     </div>
   </section>
   <div class="layout">
@@ -1032,19 +1046,19 @@ function quickHint(t) {
 function quickAdd(t) {
   const q = S.quick;
   if (!t.guests.some(g => g.id === q.payer)) q.payer = (meOf(t) || {}).id || '';
-  if (!wide.matches && !S.quickOpen) return `<button type="button" class="quickbar" data-act="quickOpen" aria-expanded="false">${icon('plus')}<span class="grow">Quick add an expense</span><small>equal split</small></button>`;
+  if (!wide.matches && !S.quickOpen) return `<button type="button" class="quickbar" data-act="quickOpen" aria-expanded="false">${icon('plus')}<span class="grow">Quick add an expense</span><small>${isSolo(t) ? '' : 'equal split'}</small></button>`;
   return `<form class="card" data-submit="quick" style="margin-bottom:14px" novalidate>
-    <div class="card-h"><h2>Quick add <small class="muted">· equal split</small></h2>${wide.matches ? '' : ib('quickClose', 'x', 'Close quick add', '', 'sm')}</div>
+    <div class="card-h"><h2>Quick add <small class="muted">${isSolo(t) ? '' : '· equal split'}</small></h2>${wide.matches ? '' : ib('quickClose', 'x', 'Close quick add', '', 'sm')}</div>
     <label class="field"><input data-input="quick.desc" data-key="qd" value="${h(q.desc)}" placeholder="What was it for?" aria-label="Description"></label>
     <div class="two"><input type="text" inputmode="decimal" autocomplete="off" data-calc data-input="quick.amt" data-key="qa" value="${h(q.amt)}" placeholder="Amount (₹)" aria-label="Amount">
-    <select data-input="quick.payer" data-key="qp" aria-label="Paid by">${t.guests.map(g => `<option value="${h(g.id)}"${sel(g.id, q.payer)}>${h(g.name)} paid</option>`).join('')}</select></div>
+    <select${isSolo(t) ? ' hidden' : ''} data-input="quick.payer" data-key="qp" aria-label="Paid by">${t.guests.map(g => `<option value="${h(g.id)}"${sel(g.id, q.payer)}>${h(g.name)} paid</option>`).join('')}</select></div>
     <div class="hints" id="qHint">${quickHint(t)}</div><div class="err">${h(q.err)}</div>
     <div class="two" style="margin-top:10px"><button class="btn primary" type="submit">Add</button><button class="btn" type="button" data-act="addExpense">More options…</button></div></form>`;
 }
 
 function peopleCard(t, sm) {
   const me = meOf(t);
-  return `<section class="card" style="margin-bottom:14px"><div class="card-h"><h2>Trip guests <span class="tag">${t.guests.length}</span></h2>${t.guests.length ? ib('removeAllGuests', 'trash', 'Remove all guests', '', 'sm danger') : ''}</div>
+  return `<section class="card" style="margin-bottom:14px"><div class="card-h"><h2>People <span class="tag">${t.guests.length}</span></h2>${t.guests.length ? ib('removeAllGuests', 'trash', 'Remove all guests', '', 'sm danger') : ''}</div>
   ${t.guests.length ? t.guests.map(g => {
     const s = sm[g.id], n = netOf(s);
     return `<div class="line tap" data-act="ledger" data-id="${h(g.id)}" title="View ledger">${avatar(g.name)}<div class="grow"><div class="row" style="gap:6px"><b class="trunc">${h(g.name)}</b>${me.id === g.id ? '<span class="tag you">You</span>' : ''}</div>
@@ -1371,41 +1385,54 @@ function confirmSheet({ title, body, ok, danger, action }) {
 const focusFirst = () => { if (matchMedia('(hover:hover)').matches) $('#layer input')?.focus(); };
 
 /* ----- trip ----- */
-/* each different set of people once, taken from the newest trip that had them */
-function pastGroups() {
-  const seen = new Set();
-  return [...trips].reverse().filter(t => {
-    if (t.guests.length < 2) return false;
-    const key = JSON.stringify(t.guests.map(g => g.name.trim().toLowerCase()).sort());
-    return !seen.has(key) && seen.add(key);
-  }).slice(0, 5);
+/* everyone from earlier entries, once each, newest first */
+function pastPeople() {
+  const seen = new Map();
+  [...trips].reverse().forEach(t => t.guests.forEach(g => { const k = g.name.trim().toLowerCase(); if (k && !seen.has(k)) seen.set(k, g.name.trim()); }));
+  return [...seen.values()];
 }
 
 function tripSheet(id) {
   const t = trips.find(x => x.id === id);
-  const f = { name: t?.name || '', date: t?.date || todayISO(), budget: t?.budget || '', group: '', err: '' };
-  const groups = t ? [] : pastGroups();
+  const f = { kind: t ? kindOf(t) : 'trip', name: t?.name || '', date: t?.date || todayISO(), budget: t?.budget || '', picked: new Set(), err: '' };
+  const people = t ? [] : pastPeople();
   openSheet({
     form: f,
-    acts: { copyGroup: () => copyGroup(t), pickGroup: el => { f.group = f.group === el.dataset.id ? '' : el.dataset.id; drawSheet(); } },
-    view: () => ({
-      title: t ? 'Edit trip' : 'Start a new trip',
-      body: `<form data-submit="sheet" id="sf" novalidate><label class="field"><span>Trip name</span><input data-f="name" data-key="name" value="${h(f.name)}" placeholder="e.g. Goa adventure" maxlength="80"></label>
-        <div class="two"><label class="field"><span>Trip date</span><input type="date" data-f="date" data-key="date" value="${h(f.date)}"></label>
-        <label class="field"><span>Budget (optional)</span><input type="text" inputmode="decimal" autocomplete="off" data-calc data-f="budget" data-key="budget" value="${h(f.budget)}" placeholder="₹0"></label></div><div class="err">${h(f.err)}</div>${groups.length ? `<div class="field"><span>Reuse a group (optional)</span>${groups.map(g => `<button type="button" class="group" data-act="pickGroup" data-id="${h(g.id)}" data-key="group-${h(g.id)}" aria-pressed="${f.group === g.id}"><span class="grow"><b>${h(g.guests.map(x => x.name).join(', '))}</b><small>${g.guests.length} people · from ${h(g.name)}</small></span><i aria-hidden="true">${f.group === g.id ? '✓' : ''}</i></button>`).join('')}</div>` : ''}${t && t.guests.length ? `<button type="button" class="btn soft block" data-act="copyGroup">${icon('users')} New trip with the same people</button>` : ''}</form>`,
-      foot: `<button class="btn" data-act="close">Cancel</button><button class="btn primary" form="sf" type="submit">${t ? 'Save changes' : 'Start trip'}</button>`
-    }),
+    acts: {
+      copyGroup: () => copyGroup(t),
+      kind: el => { f.kind = el.dataset.v; drawSheet(); },
+      person: el => { const n = el.dataset.v; if (!f.picked.delete(n)) f.picked.add(n); drawSheet(); },
+      everyone: () => { f.picked = new Set(f.picked.size === people.length ? [] : people); drawSheet(); }
+    },
+    view: () => {
+      const [label, noun, example] = KINDS[f.kind];
+      return {
+        title: t ? `Edit ${noun}` : 'Start something new',
+        body: `<form data-submit="sheet" id="sf" novalidate><div class="field"><span>What is it?</span><div class="chips">${Object.entries(KINDS).map(([k, v]) => `<button type="button" class="chip text${f.kind === k ? ' on' : ''}" data-act="kind" data-v="${k}" data-key="kind-${k}" aria-pressed="${f.kind === k}">${v[0]}</button>`).join('')}</div></div>
+          <label class="field"><span>Name</span><input data-f="name" data-key="name" value="${h(f.name)}" placeholder="e.g. ${example}" maxlength="80"></label>
+          <div class="two"><label class="field"><span>${f.kind === 'trip' || f.kind === 'itinerary' ? 'Start date' : 'Date'}</span><input type="date" data-f="date" data-key="date" value="${h(f.date)}"></label>
+          <label class="field"><span>Budget (optional)</span><input type="text" inputmode="decimal" autocomplete="off" data-calc data-f="budget" data-key="budget" value="${h(f.budget)}" placeholder="₹0"></label></div><div class="err">${h(f.err)}</div>
+          ${people.length ? `<div class="field"><span>${f.kind === 'personal' ? 'Who is it for? (optional)' : 'Add people (optional)'}</span><div class="chips">${people.map(n => `<button type="button" class="chip${f.picked.has(n) ? ' on' : ''}" data-act="person" data-v="${h(n)}" data-key="person-${h(n)}" aria-pressed="${f.picked.has(n)}">${avatar(n, 'sm')}<span class="trunc">${h(n)}</span></button>`).join('')}
+            <button type="button" class="chip text" data-act="everyone" data-key="everyone">${f.picked.size === people.length ? 'Clear' : 'Everyone'}</button></div><small class="muted">${f.picked.size ? `${f.picked.size} selected. ` : ''}You can add new names later.</small></div>` : ''}${t && t.guests.length ? `<button type="button" class="btn soft block" data-act="copyGroup">${icon('users')} Start a new one with the same people</button>` : ''}</form>`,
+        foot: `<button class="btn" data-act="close">Cancel</button><button class="btn primary" form="sf" type="submit">${t ? 'Save changes' : 'Start'}</button>`
+      };
+    },
     submit: () => {
-      const name = f.name.trim();
-      if (!name) { f.err = 'Give the trip a name.'; return drawSheet(); }
-      const data = { name, date: f.date || todayISO(), budget: Math.max(0, num(f.budget)) };
+      const name = f.name.trim(), [label, noun] = KINDS[f.kind];
+      if (!name) { f.err = 'Give it a name.'; return drawSheet(); }
+      const data = { kind: f.kind, name, date: f.date || todayISO(), budget: Math.max(0, num(f.budget)) };
       closeSheet();
-      if (t) updateTrip(t.id, x => ({ ...x, ...data }), name !== t.name ? `The trip name was changed from "${t.name}" to "${name}".` : 'Trip details were updated.');
+      if (t) updateTrip(t.id, x => ({ ...x, ...data }), name !== t.name ? `The name was changed from "${t.name}" to "${name}".` : 'Details were updated.');
       else {
-        const from = trips.find(x => x.id === f.group);
-        const n = { id: uid(), ...data, meId: from ? from.meId : null, guests: from ? from.guests.map(g => ({ ...g })) : [], expenses: [], paidSettlements: {}, history: [log(from ? `Trip "${name}" was created with the members of "${from.name}".` : `Trip "${name}" was created.`)] };
-        trips = [...trips, n]; save(); goTrip(n.id, from ? 'expenses' : 'people');
-        if (from) toast(`Trip started with ${n.guests.length} people`);
+        const guests = people.filter(n => f.picked.has(n)).map(n => ({ id: uid(), name: n }));
+        /* a personal list needs someone to record spending against */
+        if (f.kind === 'personal' && !guests.length) guests.push({ id: uid(), name: 'Me' });
+        const mine = [...trips].reverse().map(x => x.meId && meOf(x)?.name.trim().toLowerCase()).find(Boolean);
+        const me = guests.find(g => g.name.toLowerCase() === mine);
+        const n = { id: uid(), ...data, meId: me ? me.id : null, guests, expenses: [], paidSettlements: {}, history: [log(`${label} "${name}" was created.`)] };
+        const ready = guests.length > 1 || f.kind === 'personal';
+        trips = [...trips, n]; save(); goTrip(n.id, ready ? 'expenses' : 'people');
+        if (ready) toast(guests.length > 1 ? `Started with ${guests.length} people` : `Your ${noun} is ready`);
       }
     }
   });
@@ -1415,9 +1442,9 @@ function tripSheet(id) {
 /* same people, clean slate: handy for monthly groups */
 function copyGroup(t) {
   const name = t.name + ' (new)';
-  const n = { id: uid(), name, date: todayISO(), budget: t.budget, meId: t.meId, guests: t.guests.map(g => ({ ...g })), expenses: [], paidSettlements: {}, history: [log(`Trip "${name}" was created with the members of "${t.name}".`)] };
+  const n = { id: uid(), kind: kindOf(t), name, date: todayISO(), budget: t.budget, meId: t.meId, guests: t.guests.map(g => ({ ...g })), expenses: [], paidSettlements: {}, history: [log(`"${name}" was created with the members of "${t.name}".`)] };
   trips = [...trips, n]; save(); closeSheet(); goTrip(n.id);
-  toast('New trip created with the same people');
+  toast('Created with the same people');
   tripSheet(n.id);
 }
 
@@ -1430,17 +1457,48 @@ function settingsSheet() {
         <div class="field"><span>Colour</span><div class="swatches">${ACCENTS.map(([id, label, c]) => `<button type="button" class="swatch${document.documentElement.dataset.accent === id ? ' on' : ''}" data-act="accent" data-v="${id}" aria-pressed="${document.documentElement.dataset.accent === id}"><i style="background:${c}"></i>${label}</button>`).join('')}</div></div>
         <div class="field"><span>Text size</span><div class="seg block">${Object.keys(TEXT_SIZES).map(v => `<button type="button" data-act="textSize" data-v="${v}"${on(document.documentElement.dataset.text === v)}>${v}</button>`).join('')}</div></div>
         <div class="field"><span>Contrast</span><div class="seg block">${['normal', 'high'].map(v => `<button type="button" data-act="contrast" data-v="${v}"${on(document.documentElement.dataset.contrast === v)}>${v}</button>`).join('')}</div></div>
-        <div class="field"><span>Your data</span><button type="button" class="btn block" data-act="backup">${icon('sync')} Backup and restore</button><small class="muted">${lastBackup()}. Saved only in this browser.</small></div>`,
+        <div class="field"><span>Your data</span><button type="button" class="btn block" data-act="backup">${icon('sync')} Backup and restore</button><small class="muted">${lastBackup()}. Saved only in this browser.</small></div>
+        <div class="field danger-zone"><span>Danger zone</span><button type="button" class="btn block destroy" data-act="wipe">${icon('trash')} Delete all data</button><small class="muted">Removes every trip, person and expense from this browser.</small></div>`,
       foot: '<button class="btn primary" data-act="close">Done</button>'
     }),
     acts: {
       backup: () => { closeSheet(); dataSheet(); },
+      wipe: () => { closeSheet(); wipeSheet(); },
       textSize: el => { setText(el.dataset.v); render(); drawSheet(); },
       contrast: el => { setContrast(el.dataset.v); render(); drawSheet(); },
       mode: el => transition(() => { setTheme(el.dataset.v); render(); drawSheet(); }, el),
       accent: el => transition(() => { setAccent(el.dataset.v); render(); drawSheet(); }, el)
     }
   });
+}
+
+/* ----- delete everything ----- */
+const WIPE_WORD = 'DELETE ALL';
+function wipeSheet() {
+  const f = { word: '' };
+  const ready = () => f.word.trim() === WIPE_WORD;
+  openSheet({
+    form: f,
+    refresh: () => { const b = $('#layer [data-wipe]'); if (b) b.disabled = !ready(); },
+    view: () => ({
+      title: 'Delete all data?',
+      body: `<form data-submit="sheet" id="sf" novalidate><p style="margin-bottom:10px">This permanently deletes <b>${trips.length} ${trips.length === 1 ? 'entry' : 'entries'}</b> with all people, expenses, payments and history. <b>It cannot be undone.</b> Your colour and text settings stay.</p>
+        <button type="button" class="btn block" data-act="backupFirst" style="margin-bottom:14px">${icon('sync')} Save a backup first</button>
+        <label class="field"><span>Type ${WIPE_WORD} to confirm</span><input data-f="word" data-key="word" value="${h(f.word)}" placeholder="${WIPE_WORD}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label></form>`,
+      foot: `<button class="btn" data-act="close">Cancel</button><button class="btn destroy" form="sf" type="submit" data-wipe${ready() ? '' : ' disabled'}>Delete everything</button>`
+    }),
+    acts: { backupFirst: () => { closeSheet(); dataSheet(); } },
+    submit: () => { if (ready()) { closeSheet(); wipeAll(); } }
+  });
+}
+function wipeAll() {
+  trips = [];
+  try { [APP_KEY, APP_KEY + '_unreadable_backup', BACKUP_KEY, BACKUP_KEY + '_snooze'].forEach(k => localStorage.removeItem(k)); } catch { /* storage unavailable */ }
+  Object.assign(S, { tripId: null, homeTab: 'Active', expanded: null, q: '', folded: new Set(), flow: null });
+  Object.assign(S.quick, { desc: '', amt: '', payer: '', err: '' });
+  document.querySelectorAll('.toast').forEach(x => x.remove()); // an old Undo must not bring anything back
+  render(); scrollTo(0, 0);
+  toast('All data deleted');
 }
 
 /* ----- guests ----- */
@@ -1595,13 +1653,13 @@ function expenseSheet(id, copy) {
         <div class="hints" id="xHint">${hints()}</div>
         <div class="field"><span>Category</span><div class="cats">${CATEGORIES.map(c => `<button type="button" data-act="setCat" data-v="${c}" class="${f.category === c ? 'on' : ''}" aria-pressed="${f.category === c}" style="--c:${catMeta(c)[1]}"><span class="cat">${catMeta(c)[0]}</span><small>${c === 'Accommodation' ? 'Stay' : c}</small></button>`).join('')}</div></div>
         <label class="field"><span>Date</span><input type="date" data-f="date" data-key="date" value="${h(f.date)}"></label>
-        <div class="field"><span>Paid by</span><div class="seg block">${['single', 'multiple'].map(m => `<button type="button" data-act="payerMode" data-v="${m}"${on(f.payerMode === m)}>${m} payer</button>`).join('')}</div></div>
+        <div${isSolo(t) ? ' hidden' : ''}><div class="field"><span>Paid by</span><div class="seg block">${['single', 'multiple'].map(m => `<button type="button" data-act="payerMode" data-v="${m}"${on(f.payerMode === m)}>${m} payer</button>`).join('')}</div></div>
         ${f.payerMode === 'single' ? `<label class="field"><select data-f="paidById" data-key="paidById" aria-label="Paid by">${t.guests.map(g => `<option value="${h(g.id)}"${sel(g.id, f.paidById)}>${h(g.name)}</option>`).join('')}</select></label>`
           : `<div class="field">${t.guests.map(g => `<div class="line">${avatar(g.name, 'sm')}<span class="grow trunc">${h(g.name)}</span><span class="money"><input type="text" inputmode="decimal" autocomplete="off" data-calc data-multi="${h(g.id)}" data-key="m${h(g.id)}" value="${h(f.multi[g.id] ?? '')}" placeholder="₹ 0" aria-label="${h(g.name)} paid"></span></div>`).join('')}<b id="xPaid" class="num" style="display:block;text-align:right;font-size:calc(13px*var(--fs))">${l.paid}</b></div>`}
         <div class="field"><span>Split method</span><div class="seg block">${['equally', 'amounts', 'percentages', 'shares', 'itemized'].map(m => `<button type="button" data-act="splitType" data-v="${m}"${on(f.splitType === m)}>${m}</button>`).join('')}</div></div>
         ${rows()}
         <b id="xSplit" class="num" style="display:block;text-align:right;font-size:calc(13px*var(--fs));margin-top:6px">${l.split}</b>
-        <div id="xPrev">${l.prev}</div></form>`,
+        <div id="xPrev">${l.prev}</div></div></form>`,
         foot: `<div class="row between" style="width:100%"><span class="muted">Total <b id="xTotal" class="num" style="color:var(--text);font-size:calc(18px*var(--fs))">${l.total}</b></span></div><div class="err" style="width:100%;margin:0">${h(f.err)}</div><button class="btn" data-act="close">Cancel</button><button class="btn primary" form="sf" type="submit">${old && !copy ? 'Save changes' : 'Add expense'}</button>`
       };
     },
@@ -1749,7 +1807,7 @@ function dataSheet() {
       title: 'Data sync',
       body: `<div class="seg block" style="margin-bottom:12px"><button data-act="mode" data-v="export"${on(f.mode === 'export')}>Export data</button><button data-act="mode" data-v="import"${on(f.mode === 'import')}>Import data</button></div>
       ${f.mode === 'export' ? `<p class="muted" style="margin-bottom:8px">Download a JSON backup, or copy the text.</p><textarea readonly rows="9" aria-label="Backup data">${h(json())}</textarea>`
-        : `<p class="muted" style="margin-bottom:8px">Choose a JSON backup or paste it below. New trips are added; matching trips are updated.</p><label class="btn block" style="margin-bottom:10px">Select .json file<input type="file" accept=".json,application/json" data-file hidden></label><textarea rows="7" data-f="text" data-key="imp" placeholder="Paste JSON here…" aria-label="Paste backup">${h(f.text)}</textarea>`}
+        : `<p class="muted" style="margin-bottom:8px">Choose a JSON backup or paste it below. New entries are added; matching ones are updated.</p><label class="btn block" style="margin-bottom:10px">Select .json file<input type="file" accept=".json,application/json" data-file hidden></label><textarea rows="7" data-f="text" data-key="imp" placeholder="Paste JSON here…" aria-label="Paste backup">${h(f.text)}</textarea>`}
       <div class="err" style="color:var(--${f.bad ? 'bad' : 'good'})">${h(f.msg)}</div>`,
       foot: f.mode === 'export' ? `<button class="btn" data-act="copy">Copy text</button><button class="btn primary" data-act="dl">Download .json</button>` : `<button class="btn primary" data-act="imp">Import &amp; merge</button>`
     }),
@@ -1764,7 +1822,7 @@ function dataSheet() {
         const map = new Map(trips.map(t => [t.id, t]));
         const good = list.map(normalizeTrip).filter(Boolean);
         good.forEach(t => map.set(t.id, t));
-        trips = [...map.values()]; save(); closeSheet(); render(); toast(`Imported ${good.length} trip(s)`);
+        trips = [...map.values()]; save(); closeSheet(); render(); toast(`Imported ${good.length} ${good.length === 1 ? 'entry' : 'entries'}`);
       }
     },
     file: file => { const r = new FileReader(); r.onload = () => { f.text = String(r.result); say('File loaded. Tap Import & merge.'); }; r.onerror = () => say('Could not read the file.', true); r.readAsText(file); }
@@ -1878,7 +1936,7 @@ function analyticsSheet() {
       const canDrill = a.view === 'chart' && a.group !== 'person' && !a.drill && a.type !== 'radar' && data.rows.length;
       return {
         title: 'Executive summary',
-        body: `<div class="filters">${opt('source', [['all', 'All trips'], ...trips.map(t => [t.id, t.name])])}${opt('metric', [['paid', 'Total paid'], ['share', 'Total share owed'], ['net', 'Net balance (+/-)']])}${opt('group', [['month', 'By month'], ['year', 'By year'], ['category', 'By category'], ['person', 'By person']])}</div>
+        body: `<div class="filters">${opt('source', [['all', 'Everything'], ...trips.map(t => [t.id, t.name])])}${opt('metric', [['paid', 'Total paid'], ['share', 'Total share owed'], ['net', 'Net balance (+/-)']])}${opt('group', [['month', 'By month'], ['year', 'By year'], ['category', 'By category'], ['person', 'By person']])}</div>
         <div class="kpis"><div class="kpi"><small>Total spend</small><b>${money(k.total)}</b>${trend === null ? '' : `<em class="${trend > 0 ? 'bad' : 'good'}">${trend > 0 ? '↑' : '↓'} ${Math.abs(trend).toFixed(1)}% vs last period</em>`}</div>
           <div class="kpi"><small>Average per day</small><b>${money(k.total / days, 0)}</b></div>
           <div class="kpi"><small>Top category</small><b>${h(top(k.cat)[0])}</b><em>${money(top(k.cat)[1], 0)}</em></div>
@@ -1936,7 +1994,7 @@ const ACTIONS = {
   openTrip: el => goTrip(el.dataset.id),
   newTrip: () => tripSheet(),
   editTrip: el => tripSheet(el.dataset.id),
-  deleteTrip: el => confirmSheet({ title: 'Delete trip?', body: 'This permanently deletes the trip and all its data. It cannot be undone.', ok: 'Yes, delete trip', danger: true, action: () => undoable('Trip deleted', () => { trips = trips.filter(t => t.id !== el.dataset.id); save(); render(); }) }),
+  deleteTrip: el => confirmSheet({ title: `Delete ${nounOf(trips.find(t => t.id === el.dataset.id))}?`, body: 'This permanently deletes it with all its expenses. It cannot be undone.', ok: 'Yes, delete', danger: true, action: () => undoable('Deleted', () => { trips = trips.filter(t => t.id !== el.dataset.id); save(); render(); }) }),
   expand: el => { S.expanded = S.expanded === el.dataset.id ? null : el.dataset.id; render(); },
   homeTab: el => { S.homeTab = el.dataset.v; render(); },
   tab: el => { S.tab = el.dataset.v; render(); const l = $('.layout'); if (l && scrollY > l.offsetTop - 70) scrollTo(0, l.offsetTop - 110); },
