@@ -227,7 +227,7 @@ html[data-theme=light] .flow .stream{stroke:var(--text);opacity:.55}
 .flow-detail .pair{justify-content:center;margin:10px 0 0}
 /* highlights and calendar */
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.tiles em{display:block;overflow-wrap:anywhere}
+.tiles em{display:block;overflow-wrap:anywhere}.tiles .long{font-size:min(.8em,3.9vw)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;max-width:380px;margin:0 auto;text-align:center}
 .cal b{font-size:calc(11px*var(--fs));color:var(--muted)}
 .day{aspect-ratio:1;border-radius:9px;display:grid;place-items:center;font-size:calc(11px*var(--fs));font-weight:700;color:var(--muted);background:var(--surface-2);cursor:default}
@@ -385,6 +385,14 @@ html[data-theme] .seg.slid button.on{background:transparent;box-shadow:none}
 .catrow{padding:5px 0;font-size:calc(14px*var(--fs))}
 .diverge.tap,.person.tap,.line .grow.tap{cursor:pointer}
 @media(max-width:360px){.kpi b{font-size:min(calc(18px*var(--fs)),4.4vw)}}
+/* settle-up buttons get their own even row on phones */
+@media(max-width:560px){.card-h.share h2{flex-basis:100%}.card-h.share .btn{flex:1 1 0;min-width:max-content;padding:0 6px;gap:5px}}
+@media(max-width:360px){.flow-kpis{grid-template-columns:1fr 1fr}.flow-kpis div:first-child{grid-column:1/-1}}
+@media(max-width:360px){#expList .trunc{white-space:normal;overflow-wrap:anywhere}.appbar .ib{width:32px}}
+.hero .limit{margin-top:2px;opacity:.95}
+.fc-sub{font-size:calc(14px*var(--fs));margin-bottom:4px}
+.found{font-size:calc(13px*var(--fs));margin:10px 0 2px}
+.day[data-act]{cursor:pointer}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -635,6 +643,7 @@ const sel = (a, b) => a === b ? ' selected' : '';
 const on = c => c ? ' class="on"' : '';
 
 const ICONS = {
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   back: 'M19 12H5M11 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18',
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.500 6.500l4 4', trash: 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400',
@@ -882,7 +891,7 @@ addEventListener('scroll', () => {
   requestAnimationFrame(() => { miniQueued = false; syncMini(); });
 }, { passive: true });
 
-const headerActions = () => `${ib('analytics', 'chart', 'Advanced analytics')}${ib('settings', 'settings', 'Settings')}`;
+const headerActions = () => `${ib('search', 'search', 'Search everything')}${ib('analytics', 'chart', 'Reports')}${ib('settings', 'settings', 'Settings')}`;
 
 function homeView() {
   let spend = 0, owed = 0, owe = 0;
@@ -993,7 +1002,7 @@ function tripView(t) {
   <button type="button" class="mini" data-act="toTop" aria-label="Back to top"><span>Total <b class="num">${money(total)}</b></span>${isSolo(t) ? '' : `<span class="${bal > 0 ? 'good' : bal < 0 ? 'bad' : ''}">${bal > 0 ? 'You are owed ' : bal < 0 ? 'You owe ' : 'All square'}${bal ? `<b class="num">${money(Math.abs(bal))}</b>` : ''}</span>`}</button></header>
   <main class="wrap">
   <section class="hero">
-    <div class="hero-row"><div class="grow"><div class="lbl">${solo ? 'Total spent' : `Total ${nounOf(t)} cost`}${budget ? ` of ${money(budget, 0)} budget` : ''}</div><div class="big">${money(total)}</div></div>
+    <div class="hero-row"><div class="grow"><div class="lbl">${solo ? 'Total spent' : `Total ${nounOf(t)} cost`}${budget ? ` of ${money(budget, 0)} budget` : ''}</div><div class="big">${money(total)}</div>${limitText(t) ? `<div class="lbl limit">${limitText(t)}</div>` : ''}</div>
     ${budget ? `<svg width="76" height="76" viewBox="0 0 100 100" aria-label="Budget used ${Math.round(pct)}%"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="11"/><circle cx="50" cy="50" r="40" fill="none" stroke="${pct >= 90 ? '#ff8ba0' : pct >= 75 ? '#ffc866' : '#6ee7b7'}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${Math.min(pct, 100) * 2.513} 252" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">${Math.round(pct)}%</text></svg>` : `<button class="btn small" style="background:rgba(255,255,255,.14);border:0;color:#fff" data-act="editTrip" data-id="${h(t.id)}">Set budget</button>`}</div>
     <div class="stats" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
       ${solo ? `<div class="stat"><span>Entries</span><b>${count} expense${count === 1 ? '' : 's'}</b></div>
@@ -1189,7 +1198,7 @@ function flowChart(t, tx) {
 
 function settleCards(t, sm) {
   const tx = settle(t);
-  return `<section class="card"><div class="card-h"><h2>How to settle up</h2>${tx.length ? `<button class="btn small" data-act="summaryImage">${icon('image')} Image</button><button class="btn small" data-act="copySummary">${icon('copy')} Copy</button>${navigator.share ? `<button class="btn small" data-act="shareSummary">${icon('share')} Share</button>` : ''}` : ''}</div>
+  return `<section class="card"><div class="card-h share"><h2>How to settle up</h2>${tx.length ? `<button class="btn small" data-act="summaryImage">${icon('image')} Image</button><button class="btn small" data-act="copySummary">${icon('copy')} Copy</button>${navigator.share ? `<button class="btn small" data-act="shareSummary">${icon('share')} Share</button>` : ''}` : ''}</div>
   ${tx.length ? tx.map((x, i) => `<div class="line wrapf due">${avatar(nameOf(t, x.from), 'sm')}<span class="grow tap" data-why data-act="ledger" data-id="${h(x.from)}" role="button" tabindex="0" title="Why this amount?"><b>${h(nameOf(t, x.from))}</b> <span class="muted">owes</span> <b>${h(nameOf(t, x.to))}</b><b class="num" style="display:block;font-size:calc(18px*var(--fs))">${money(x.amount)}</b></span><span class="pair"><button class="btn small" data-act="remind" data-i="${i}">Remind</button><button class="btn small soft" data-act="logPayment" data-i="${i}">Log payment</button></span></div>`).join('')
     : `<div class="empty"><div class="art">${icon(t.expenses.length ? 'check' : 'swap')}</div><h3>${t.expenses.length ? 'All settled up' : 'Nothing to settle yet'}</h3><p>Transfers appear here once expenses are shared.</p></div>`}</section>
   ${tx.length ? `<section class="card"><div class="card-h"><h2>Money flow</h2></div>${flowChart(t, tx)}</section>` : ''}
@@ -1269,7 +1278,7 @@ function highlights(t, spend) {
     ['Per person', money(Math.round(total / Math.max(1, t.guests.length)), 0), 'simple average'],
     ['Biggest expense', money(toP(big.amount), 0), h(big.description)],
     ['Busiest day', short_(busy), money(byDay[busy], 0)],
-    ['Most frequent', h(often), `${count[often]} time${count[often] > 1 ? 's' : ''}`],
+    ['Most frequent', `<span class="${often.length > 9 ? 'long' : ''}">${h(often)}</span>`, `${count[often]} time${count[often] > 1 ? 's' : ''}`],
     ['Weekends', Math.round(weekend / total * 100) + '%', 'of spending']
   ];
   /* compare with the previous trip that had mostly the same people */
@@ -1317,9 +1326,9 @@ function calendarCard(spend) {
   let cells = '';
   for (const d = new Date(start); d <= end || (d.getDay() + 6) % 7 !== 0; d.setDate(d.getDate() + 1)) {
     const k = isoDay(d), v = byDay[k];
-    cells += `<span class="day l${v ? level(v) : 0}" ${v ? `data-tip="${h(fmtDate(k, { weekday: 'short', day: 'numeric', month: 'short' }))}\n${money(v)}" tabindex="0"` : ''}>${d.getDate()}</span>`;
+    cells += `<span class="day l${v ? level(v) : 0}" ${v ? `data-tip="${h(fmtDate(k, { weekday: 'short', day: 'numeric', month: 'short' }))}\n${money(v)}" data-act="day" data-v="${k}" role="button" tabindex="0"` : ''}>${d.getDate()}</span>`;
   }
-  return `<section class="card"><div class="card-h"><h2>Spending calendar</h2><small class="muted">${clipped ? 'last 10 weeks' : 'darker means more'}</small></div>
+  return `<section class="card"><div class="card-h"><h2>Spending calendar</h2><small class="muted">${clipped ? 'last 10 weeks · tap a day' : 'tap a day to see it'}</small></div>
     <div class="cal">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<b>${x}</b>`).join('')}${cells}</div></section>`;
 }
 
@@ -1402,7 +1411,7 @@ function pastPeople() {
 
 function tripSheet(id) {
   const t = trips.find(x => x.id === id);
-  const f = { kind: t ? kindOf(t) : 'trip', name: t?.name || '', date: t?.date || todayISO(), budget: t?.budget || '', picked: new Set(), err: '' };
+  const f = { kind: t ? kindOf(t) : 'trip', name: t?.name || '', date: t?.date || todayISO(), endDate: t?.endDate || '', budget: t?.budget || '', picked: new Set(), err: '' };
   const people = t ? [] : pastPeople();
   openSheet({
     form: f,
@@ -1419,7 +1428,9 @@ function tripSheet(id) {
         body: `<form data-submit="sheet" id="sf" novalidate><div class="field"><span>What is it?</span><div class="chips">${Object.entries(KINDS).map(([k, v]) => `<button type="button" class="chip text${f.kind === k ? ' on' : ''}" data-act="kind" data-v="${k}" data-key="kind-${k}" aria-pressed="${f.kind === k}">${v[0]}</button>`).join('')}</div></div>
           <label class="field"><span>Name</span><input data-f="name" data-key="name" value="${h(f.name)}" placeholder="e.g. ${example}" maxlength="80"></label>
           <div class="two"><label class="field"><span>${f.kind === 'trip' || f.kind === 'itinerary' ? 'Start date' : 'Date'}</span><input type="date" data-f="date" data-key="date" value="${h(f.date)}"></label>
-          <label class="field"><span>Budget (optional)</span><input type="text" inputmode="decimal" autocomplete="off" data-calc data-f="budget" data-key="budget" value="${h(f.budget)}" placeholder="₹0"></label></div><div class="err">${h(f.err)}</div>
+          <label class="field"><span>End date (optional)</span><input type="date" data-f="endDate" data-key="endDate" value="${h(f.endDate)}"></label></div>
+          <label class="field"><span>Budget (optional)</span><input type="text" inputmode="decimal" autocomplete="off" data-calc data-f="budget" data-key="budget" value="${h(f.budget)}" placeholder="₹0"></label>
+          <small class="muted" style="display:block;margin:-6px 0 12px">With a budget and an end date, you get a daily spending limit.</small><div class="err">${h(f.err)}</div>
           ${people.length ? `<div class="field"><span>${f.kind === 'personal' ? 'Who is it for? (optional)' : 'Add people (optional)'}</span><div class="chips">${people.map(n => `<button type="button" class="chip${f.picked.has(n) ? ' on' : ''}" data-act="person" data-v="${h(n)}" data-key="person-${h(n)}" aria-pressed="${f.picked.has(n)}">${avatar(n, 'sm')}<span class="trunc">${h(n)}</span></button>`).join('')}
             <button type="button" class="chip text" data-act="everyone" data-key="everyone">${f.picked.size === people.length ? 'Clear' : 'Everyone'}</button></div><small class="muted">${f.picked.size ? `${f.picked.size} selected. ` : ''}You can add new names later.</small></div>` : ''}${t && t.guests.length ? `<button type="button" class="btn soft block" data-act="copyGroup">${icon('users')} Start a new one with the same people</button>` : ''}</form>`,
         foot: `<button class="btn" data-act="close">Cancel</button><button class="btn primary" form="sf" type="submit">${t ? 'Save changes' : 'Start'}</button>`
@@ -1428,7 +1439,8 @@ function tripSheet(id) {
     submit: () => {
       const name = f.name.trim(), [label, noun] = KINDS[f.kind];
       if (!name) { f.err = 'Give it a name.'; return drawSheet(); }
-      const data = { kind: f.kind, name, date: f.date || todayISO(), budget: Math.max(0, num(f.budget)) };
+      if (f.endDate && f.endDate < (f.date || todayISO())) { f.err = 'The end date is before the start date.'; return drawSheet(); }
+      const data = { kind: f.kind, name, date: f.date || todayISO(), endDate: f.endDate, budget: Math.max(0, num(f.budget)) };
       closeSheet();
       if (t) updateTrip(t.id, x => ({ ...x, ...data }), name !== t.name ? `The name was changed from "${t.name}" to "${name}".` : 'Details were updated.');
       else {
@@ -1926,7 +1938,7 @@ function analyticsSheet() {
       const opt = (key, list) => `<select data-a="${key}" data-key="a${key}" aria-label="${key}">${list.map(([v, l]) => `<option value="${h(v)}"${sel(v, a[key])}>${h(l)}</option>`).join('')}</select>`;
       const canDrill = a.view === 'chart' && a.group !== 'person' && !a.drill && a.type !== 'radar' && data.rows.length;
       return {
-        title: 'Executive summary',
+        title: 'Reports',
         body: `<div class="filters">${opt('period', PERIODS)}${opt('source', [['all', 'Everything'], ...trips.map(t => [t.id, t.name])])}${opt('metric', [['paid', 'Total paid'], ['share', 'Total share owed'], ['net', 'Net balance (+/-)']])}${opt('group', [['month', 'By month'], ['year', 'By year'], ['category', 'By category'], ['person', 'By person']])}</div>
         ${a.period === 'custom' ? `<div class="two">${[['from', 'From'], ['to', 'To']].map(([k, l]) => `<label class="field"><span>${l}</span><input type="date" data-a="${k}" data-key="a${k}" value="${h(a[k])}"></label>`).join('')}</div>` : ''}
         <div class="kpis"><div class="kpi"><small>Total spend</small><b>${money(k.total)}</b>${trend === null ? '' : `<em class="${trend > 0 ? 'bad' : 'good'}">${trend > 0 ? '↑' : '↓'} ${Math.abs(trend).toFixed(1)}% vs last period</em>`}</div>
@@ -2000,11 +2012,15 @@ function forecast(t, today = todayISO()) {
 }
 function forecastCard(t) {
   const f = forecast(t);
-  if (!f || f.state === 'none') return '';
+  const limit = limitText(t), over = dailyLimit(t);
+  if (!f || (f.state === 'none' && !limit)) return '';
   const day = d => fmtDate(d, { day: 'numeric', month: 'short', ...(d.slice(0, 4) === todayISO().slice(0, 4) ? {} : { year: 'numeric' }) });
   const used = Math.round(f.spent / f.budget * 100);
   let head, note;
-  if (f.state === 'over') {
+  if (f.state === 'none') {
+    head = `<b>${money(f.left, 0)} left</b>`;
+    note = 'Nothing has been spent yet.';
+  } else if (f.state === 'over') {
     head = f.left < 0 ? `<b class="bad">Over budget by ${money(-f.left, 0)}</b>` : '<b class="bad">The budget is fully used</b>';
     note = `It was reached with the spending of ${day(f.on)}.`;
   } else if (f.state === 'early') {
@@ -2016,9 +2032,11 @@ function forecastCard(t) {
   } else {
     head = f.lasts > 365 ? '<b class="good">The budget lasts more than a year</b>'
       : `At ${money(Math.round(f.rate), 0)} a day, the budget runs out ${f.lasts < 1 ? '<b class="bad">today</b>' : `around <b class="${f.lasts <= 3 ? 'bad' : ''}">${day(f.end)}</b>`}`;
+    if (over?.state === 'ended') head = `<b>${money(f.left, 0)} left</b>`;
+    else if (over && f.end < over.end) head += ', <b class="bad">before the end date</b>';
     note = `${money(f.left, 0)} left. Average since ${day(f.since)}, so large one-off costs such as bookings raise the pace.`;
   }
-  return `<section class="card forecast"><div class="card-h"><h2>Budget forecast</h2><span class="tag">${used}% used</span></div><p class="fc-head">${head}</p><small class="muted">${note}</small></section>`;
+  return `<section class="card forecast"><div class="card-h"><h2>Budget forecast</h2><span class="tag">${used}% used</span></div>${limit ? `<p class="fc-head">${limit}.</p>` : ''}<p class="${limit ? 'fc-sub' : 'fc-head'}">${head}</p><small class="muted">${note}</small></section>`;
 }
 
 /* why someone owes or gets back: every entry that touched them, oldest first, with the balance after each */
@@ -2098,6 +2116,76 @@ function personSheet(name) {
   });
 }
 
+/* ----- daily limit up to the end date ----- */
+function dailyLimit(t, today = todayISO()) {
+  const budget = toP(t.budget);
+  if (!budget || !t.endDate) return null;
+  const left = budget - spendOf(t), start = isoDay(parseDate(t.date)), end = isoDay(parseDate(t.endDate));
+  if (today > end) return { state: 'ended', left };
+  const from = today > start ? today : start;
+  const days = Math.round((parseDate(end) - parseDate(from)) / DAY) + 1;
+  if (days < 1) return null;
+  return { state: left > 0 ? (today < start ? 'ahead' : 'now') : 'none', left, days, perDay: left > 0 ? Math.floor(left / days) : 0, end };
+}
+/* one plain sentence, used on the top panel and in the forecast card */
+function limitText(t) {
+  const l = dailyLimit(t);
+  if (!l) return '';
+  const days = `${l.days} day${l.days > 1 ? 's' : ''}`;
+  if (l.state === 'ended') return l.left < 0 ? `Ended ${money(-l.left, 0)} over budget` : `Ended with ${money(l.left, 0)} of the budget unused`;
+  if (l.state === 'none') return `Nothing left to spend for the remaining ${days}`;
+  return `You can spend ${money(l.perDay, 0)} a day for ${l.state === 'ahead' ? `all ${days}` : `the remaining ${days}`}`;
+}
+
+/* ----- everything spent on one day ----- */
+function daySheet(date) {
+  const t = trip(), list = t.expenses.filter(e => !e.isSettlement && isoDay(parseDate(e.date)) === date);
+  openSheet({
+    view: () => ({
+      title: fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+      body: `<p class="fc-head">${money(sum(list.map(e => toP(e.amount))))} <small class="muted">· ${list.length} expense${list.length === 1 ? '' : 's'}</small></p>
+        ${list.map(e => `<div class="line tap" data-act="open" data-id="${h(e.id)}"><span class="cat" style="--c:${catMeta(e.category)[1]}">${catMeta(e.category)[0]}</span><div class="grow"><b class="trunc" style="display:block">${h(e.description)}</b><small class="muted">${h(payerLabel(t, e))} paid</small></div><b class="num">${money(toP(e.amount))}</b></div>`).join('')}`,
+      foot: '<button class="btn primary" data-act="close">Done</button>'
+    }),
+    acts: { open: el => detailSheet(el.dataset.id) }
+  });
+}
+
+/* ----- search every entry ----- */
+function searchAll(q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return trips.flatMap(t => t.expenses.map(e => ({ t, e }))).filter(({ t, e }) => {
+    const text = [e.description, e.category, payerLabel(t, e), t.name, String(e.amount), money(toP(e.amount))].join(' ').toLowerCase();
+    return words.every(w => text.includes(w));
+  }).sort((a, b) => b.e.date.localeCompare(a.e.date));
+}
+function searchResults(q) {
+  if (!q.trim()) return '<div class="empty">Search by name, category, person, entry or amount.</div>';
+  const found = searchAll(q);
+  if (!found.length) return '<div class="empty">Nothing matches.</div>';
+  const total = sum(found.filter(x => !x.e.isSettlement).map(x => toP(x.e.amount)));
+  return `<p class="muted found">${found.length} found · spending ${money(total)}</p>${found.slice(0, 100).map(({ t, e }) => {
+    const meta = catMeta(e.isSettlement ? 'Settlement' : e.category);
+    return `<div class="line tap" data-act="hit" data-id="${h(e.id)}" data-trip="${h(t.id)}" role="button" tabindex="0"><span class="cat" style="--c:${meta[1]}">${meta[0]}</span><div class="grow"><b class="trunc" style="display:block">${h(e.description)}</b><small class="muted trunc" style="display:block">${h(t.name)}</small><small class="muted">${fmtDate(e.date)} · ${e.isSettlement ? 'Payment' : h(payerLabel(t, e)) + ' paid'}</small></div><b class="num">${money(toP(e.amount))}</b></div>`;
+  }).join('')}${found.length > 100 ? '<p class="muted">Showing the newest 100. Type more to narrow it down.</p>' : ''}`;
+}
+function searchSheet() {
+  const f = { q: '' };
+  openSheet({
+    size: 'wide',
+    form: f,
+    refresh: () => { const box = $('#layer #found'); if (box) box.innerHTML = searchResults(f.q); },
+    view: () => ({
+      title: 'Search everything',
+      body: `<input type="search" data-f="q" data-key="allq" value="${h(f.q)}" placeholder="Search all expenses…" aria-label="Search all expenses" autocomplete="off" enterkeyhint="search"><div id="found">${searchResults(f.q)}</div>`
+    }),
+    acts: {
+      hit: el => { const { trip: tid, id } = el.dataset; closeSheet(); goTrip(tid); detailSheet(id); }
+    }
+  });
+  $('#layer input')?.focus();
+}
 /* ===== navigation, events, tour ===== */
 function goTrip(id, tab = 'expenses') {
   S.tripId = id; S.tab = tab; S.q = ''; S.payer = 'All'; S.cat = 'All'; S.who = 'All'; S.historyAll = false; S.flow = null; S.quickOpen = false; S.folded = new Set();
@@ -2173,6 +2261,8 @@ const ACTIONS = {
   editExpense: el => expenseSheet(el.dataset.id),
   detail: el => detailSheet(el.dataset.id),
   ledger: el => ledgerSheet(el.dataset.id),
+  day: el => daySheet(el.dataset.v),
+  search: () => searchSheet(),
   personView: el => personSheet(el.dataset.v),
   logPayment: el => paymentSheet(settle(trip())[+el.dataset.i]),
   copySummary: async () => (await copyText(summaryText(trip()))) ? toast('Summary copied') : toast('Could not copy', { type: 'warn' }),
@@ -2250,7 +2340,7 @@ document.addEventListener('submit', ev => {
   render();
 });
 document.addEventListener('keydown', ev => {
-  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('g[data-act],.diverge[data-act],.person[data-act],[data-why]')) { ev.preventDefault(); ACTIONS[ev.target.dataset.act](ev.target); }
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('g[data-act],.diverge[data-act],.person[data-act],[data-why],.day[data-act],[data-act=hit]')) { ev.preventDefault(); ev.target.click(); }
   if (ev.key === 'Escape') { if (sheet) closeSheet(); }
 });
 
