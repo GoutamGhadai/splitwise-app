@@ -377,6 +377,14 @@ html[data-theme] .seg.slid button.on{background:transparent;box-shadow:none}
 .danger-zone{border-top:1px solid var(--line);padding-top:14px}
 .btn.destroy:disabled{opacity:.45;cursor:not-allowed}
 .two:has(>select[hidden]){grid-template-columns:minmax(0,1fr)}
+/* forecast, balance explanation, person view */
+.fc-head{font-size:calc(16px*var(--fs));font-weight:700;margin-bottom:4px;overflow-wrap:anywhere}
+.why{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:6px;background:var(--surface-2)}
+.why .line{padding:6px 0}.why .total{border-top:2px solid var(--line)}
+.after{font-size:calc(11px*var(--fs));white-space:nowrap}
+.catrow{padding:5px 0;font-size:calc(14px*var(--fs))}
+.diverge.tap,.person.tap,.line .grow.tap{cursor:pointer}
+@media(max-width:360px){.kpi b{font-size:min(calc(18px*var(--fs)),4.4vw)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -918,9 +926,9 @@ function overview() {
   const oneYear = new Set(keys.map(k => k.slice(0, 4))).size === 1;
   const monthName = k => fmtDate(k + '-01', { month: 'short' }) + (oneYear ? '' : ' ’' + k.slice(2, 4));
   return `<div class="overview"><section class="card"><div class="card-h"><h2>Balances across everything</h2></div>
-    ${list.map(p => `<div class="person">${avatar(p.name, 'sm')}<div class="grow"><div class="row between"><b class="trunc">${h(p.name)}</b><b class="num ${p.net >= 100 ? 'good' : p.net <= -100 ? 'bad' : 'muted'}">${Math.abs(p.net) >= 100 ? signed(p.net) : 'Settled'}</b></div>
+    ${list.map(p => `<div class="person tap" data-act="personView" data-v="${h(p.name)}" role="button" tabindex="0">${avatar(p.name, 'sm')}<div class="grow"><div class="row between"><b class="trunc">${h(p.name)}</b><b class="num ${p.net >= 100 ? 'good' : p.net <= -100 ? 'bad' : 'muted'}">${Math.abs(p.net) >= 100 ? signed(p.net) : 'Settled'}</b></div>
       <div class="meter"><i style="width:${Math.abs(p.net) / max * 100}%;background:var(--${p.net >= 0 ? 'good' : 'bad'})"></i></div><small class="muted">Total share ${money(p.share, 0)} · in ${p.trips} ${p.trips > 1 ? 'entries' : 'entry'}</small></div></div>`).join('')}
-    <small class="muted" style="display:block;margin-top:8px">Green gets back, red owes. People are matched by name. Record payments inside each one.</small></section>
+    <small class="muted" style="display:block;margin-top:8px">Green gets back, red owes. Tap a name for their categories and pending amounts. People are matched by name.</small></section>
   ${keys.length > 1 ? `<section class="card"><div class="card-h"><h2>Monthly spending</h2>${change ? `<span class="tag ${change < 0 ? 'good' : ''}">${monthName(keys[keys.length - 1])} ${change > 0 ? '▲' : '▼'} ${Math.abs(change)}% vs ${monthName(keys[keys.length - 2])}</span>` : ''}</div>
     ${plot({ rows: keys.map(monthName), series: [{ name: '', color: 'var(--accent)', values: keys.map(k => months[k]) }] })}</section>` : ''}</div>`;
 }
@@ -1061,7 +1069,7 @@ function peopleCard(t, sm) {
   return `<section class="card" style="margin-bottom:14px"><div class="card-h"><h2>People <span class="tag">${t.guests.length}</span></h2>${t.guests.length ? ib('removeAllGuests', 'trash', 'Remove all guests', '', 'sm danger') : ''}</div>
   ${t.guests.length ? t.guests.map(g => {
     const s = sm[g.id], n = netOf(s);
-    return `<div class="line tap" data-act="ledger" data-id="${h(g.id)}" title="View ledger">${avatar(g.name)}<div class="grow"><div class="row" style="gap:6px"><b class="trunc">${h(g.name)}</b>${me.id === g.id ? '<span class="tag you">You</span>' : ''}</div>
+    return `<div class="line tap" data-act="ledger" data-id="${h(g.id)}" title="Why this balance?">${avatar(g.name)}<div class="grow"><div class="row" style="gap:6px"><b class="trunc">${h(g.name)}</b>${me.id === g.id ? '<span class="tag you">You</span>' : ''}</div>
       <small class="muted num">Paid ${money(s.paid)} · Share ${money(s.share)}${s.paidSettlement ? ` · Settled ${money(s.paidSettlement)}` : ''}${s.received ? ` · Received ${money(s.received)}` : ''}</small>
       <div class="num ${n > 0 ? 'good' : n < 0 ? 'bad' : 'muted'}" style="font-weight:800">${n ? signed(n) : '₹0.00'}</div></div>
       ${ib('editGuest', 'edit', 'Rename guest', `data-id="${h(g.id)}"`, 'sm')}${ib('removeGuest', 'trash', 'Remove guest', `data-id="${h(g.id)}"`, 'sm danger')}</div>`;
@@ -1125,7 +1133,7 @@ function balanceBars(t, sm) {
   const max = Math.max(1, ...t.guests.map(g => Math.abs(netOf(sm[g.id]))));
   return t.guests.map(g => {
     const n = netOf(sm[g.id]), w = Math.abs(n) / max * 50;
-    return `<div class="diverge"><span class="trunc">${h(g.name)}</span><span class="track"><i style="${n >= 0 ? `left:50%;background:var(--good);border-radius:0 4px 4px 0;transform-origin:left` : `right:50%;background:var(--bad);border-radius:4px 0 0 4px;transform-origin:right`};width:${w}%"></i></span><b class="num ${n > 0 ? 'good' : n < 0 ? 'bad' : 'muted'}" style="text-align:right">${n ? signed(n) : '₹0.00'}</b></div>`;
+    return `<div class="diverge tap" data-act="ledger" data-id="${h(g.id)}" role="button" tabindex="0" title="Why this balance?"><span class="trunc">${h(g.name)}</span><span class="track"><i style="${n >= 0 ? `left:50%;background:var(--good);border-radius:0 4px 4px 0;transform-origin:left` : `right:50%;background:var(--bad);border-radius:4px 0 0 4px;transform-origin:right`};width:${w}%"></i></span><b class="num ${n > 0 ? 'good' : n < 0 ? 'bad' : 'muted'}" style="text-align:right">${n ? signed(n) : '₹0.00'}</b></div>`;
   }).join('');
 }
 
@@ -1182,10 +1190,10 @@ function flowChart(t, tx) {
 function settleCards(t, sm) {
   const tx = settle(t);
   return `<section class="card"><div class="card-h"><h2>How to settle up</h2>${tx.length ? `<button class="btn small" data-act="summaryImage">${icon('image')} Image</button><button class="btn small" data-act="copySummary">${icon('copy')} Copy</button>${navigator.share ? `<button class="btn small" data-act="shareSummary">${icon('share')} Share</button>` : ''}` : ''}</div>
-  ${tx.length ? tx.map((x, i) => `<div class="line wrapf due">${avatar(nameOf(t, x.from), 'sm')}<span class="grow"><b>${h(nameOf(t, x.from))}</b> <span class="muted">owes</span> <b>${h(nameOf(t, x.to))}</b><b class="num" style="display:block;font-size:calc(18px*var(--fs))">${money(x.amount)}</b></span><span class="pair"><button class="btn small" data-act="remind" data-i="${i}">Remind</button><button class="btn small soft" data-act="logPayment" data-i="${i}">Log payment</button></span></div>`).join('')
+  ${tx.length ? tx.map((x, i) => `<div class="line wrapf due">${avatar(nameOf(t, x.from), 'sm')}<span class="grow tap" data-why data-act="ledger" data-id="${h(x.from)}" role="button" tabindex="0" title="Why this amount?"><b>${h(nameOf(t, x.from))}</b> <span class="muted">owes</span> <b>${h(nameOf(t, x.to))}</b><b class="num" style="display:block;font-size:calc(18px*var(--fs))">${money(x.amount)}</b></span><span class="pair"><button class="btn small" data-act="remind" data-i="${i}">Remind</button><button class="btn small soft" data-act="logPayment" data-i="${i}">Log payment</button></span></div>`).join('')
     : `<div class="empty"><div class="art">${icon(t.expenses.length ? 'check' : 'swap')}</div><h3>${t.expenses.length ? 'All settled up' : 'Nothing to settle yet'}</h3><p>Transfers appear here once expenses are shared.</p></div>`}</section>
   ${tx.length ? `<section class="card"><div class="card-h"><h2>Money flow</h2></div>${flowChart(t, tx)}</section>` : ''}
-  ${t.guests.length && t.expenses.length ? `<section class="card"><div class="card-h"><h2>Net balances</h2><small class="muted">red owes · green gets back</small></div>${balanceBars(t, sm)}</section>` : ''}`;
+  ${t.guests.length && t.expenses.length ? `<section class="card"><div class="card-h"><h2>Net balances</h2><small class="muted">tap a name to see why</small></div>${balanceBars(t, sm)}</section>` : ''}`;
 }
 
 function donut(parts, center) {
@@ -1266,11 +1274,11 @@ function highlights(t, spend) {
   ];
   /* compare with the previous trip that had mostly the same people */
   const names = new Set(t.guests.map(g => g.name.toLowerCase()));
-  const prev = trips.filter(x => x.id !== t.id && x.date < t.date && spendOf(x) > 0 && x.guests.filter(g => names.has(g.name.toLowerCase())).length >= 2)
+  const prev = trips.filter(x => x.id !== t.id && kindOf(x) === kindOf(t) && x.date < t.date && spendOf(x) > 0 && x.guests.filter(g => names.has(g.name.toLowerCase())).length >= Math.min(2, t.guests.length))
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   if (prev) {
     const diff = (total - spendOf(prev)) / spendOf(prev) * 100;
-    tiles.push(['Against last trip', Math.round(diff) === 0 ? 'Same' : `<span class="${diff > 0 ? 'bad' : 'good'}">${diff > 0 ? '▲' : '▼'} ${Math.abs(Math.round(diff))}%</span>`, h(prev.name)]);
+    tiles.push([`Against last ${{ trip: 'trip', itinerary: 'itinerary', expense: 'shared expense', personal: 'list', other: 'entry' }[kindOf(t)]}`, Math.round(diff) === 0 ? 'Same' : `<span class="${diff > 0 ? 'bad' : 'good'}">${diff > 0 ? '▲' : '▼'} ${Math.abs(Math.round(diff))}%</span>`, h(prev.name)]);
   }
   if (t.budget) {
     const left = toP(t.budget) - total;
@@ -1319,7 +1327,7 @@ function insightCards(t, sm) {
   const spend = t.expenses.filter(e => !e.isSettlement), known = guestSet(t);
   let out = '';
   if (spend.length) {
-    out += highlights(t, spend);
+    out += forecastCard(t) + highlights(t, spend);
     const cats = {};
     spend.forEach(e => { cats[e.category] = (cats[e.category] || 0) + toP(e.amount); });
     const parts = Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: k, value: v, color: catMeta(k)[1] }));
@@ -1754,25 +1762,6 @@ function detailSheet(id) {
   });
 }
 
-function ledgerSheet(gid) {
-  const t = trip(), g = t.guests.find(x => x.id === gid);
-  if (!g) return;
-  const known = guestSet(t), s = summaries(t)[gid], n = netOf(s);
-  const rows = t.expenses.map(e => ({ e, p: paidOf(e, known)[gid] || 0, s: sharesOf(e, known)[gid] || 0 })).filter(r => r.p || r.s)
-    .sort((a, b) => b.e.date.localeCompare(a.e.date));
-  openSheet({
-    size: 'wide',
-    view: () => ({
-      title: `${h(g.name)}'s ledger`,
-      body: `<div class="kpis"><div class="kpi"><small>Total paid</small><b class="good">${money(s.paid + s.paidSettlement)}</b></div><div class="kpi"><small>Share + received</small><b>${money(s.share + s.received)}</b></div>
-        <div class="kpi" style="grid-column:span 2"><small>Net balance</small><b class="${n > 0 ? 'good' : n < 0 ? 'bad' : ''}">${n > 0 ? `+${money(n)} (owed to them)` : n < 0 ? `${money(n)} (they owe)` : '₹0.00 (settled)'}</b></div></div>
-        ${rows.length ? rows.map(({ e, p, s }) => `<div class="line"><span class="cat" style="--c:${catMeta(e.isSettlement ? 'Settlement' : e.category)[1]}">${catMeta(e.isSettlement ? 'Settlement' : e.category)[0]}</span>
-          <div class="grow"><b class="trunc" style="display:block">${h(e.description)}</b><small class="muted">${fmtDate(e.date)} · ${e.isSettlement ? 'Settlement' : h(e.splitType)}</small><small class="muted num" style="display:block">${e.isSettlement ? 'Settled' : 'Paid'} ${money(p)} · ${e.isSettlement ? 'Received' : 'Share'} ${money(s)}</small></div>
-          <b class="num ${p - s > 0 ? 'good' : p - s < 0 ? 'bad' : 'muted'}">${signed(p - s)}</b></div>`).join('') : '<div class="empty">No expenses recorded for this guest.</div>'}`
-    })
-  });
-}
-
 function paymentSheet(x) {
   const t = trip(), from = nameOf(t, x.from), to = nameOf(t, x.to);
   const f = { amt: String(rupees(x.amount)), err: '' };
@@ -1840,13 +1829,15 @@ function exportCsv() {
 const SERIES = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)', 'var(--s7)', 'var(--s8)'];
 function analyticsData(a) {
   const list = a.source === 'all' ? trips : trips.filter(t => t.id === a.source);
+  const [from, to] = periodRange(a);
   const groups = new Map(), people = [], kpi = { total: 0, cat: {}, payer: {}, period: {}, min: Infinity, max: -Infinity };
   const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
   list.forEach(t => {
     const known = guestSet(t), nm = id => nameOf(t, id).trim();
     t.expenses.forEach(e => {
       if (e.isSettlement) return;
-      const d = parseDate(e.date), amt = toP(e.amount);
+      const d = parseDate(e.date), amt = toP(e.amount), iso = isoDay(d);
+      if ((from && iso < from) || (to && iso > to)) return;
       const keys = { month: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }), year: String(d.getFullYear()), category: e.category };
       const paid = paidOf(e, known);
       kpi.total += amt; kpi.min = Math.min(kpi.min, d.getTime()); kpi.max = Math.max(kpi.max, d.getTime());
@@ -1884,14 +1875,14 @@ function radar(rows, series) {
 }
 
 function analyticsSheet() {
-  const a = { source: 'all', metric: 'paid', group: 'month', type: 'bar', view: 'chart', hidden: new Set(), drill: null, zoom: 1 };
+  const a = { period: 'all', from: '', to: '', source: 'all', metric: 'paid', group: 'month', type: 'bar', view: 'chart', hidden: new Set(), drill: null, zoom: 1 };
   let data;
   const metricName = { paid: 'Amount paid', share: 'Share owed', net: 'Net balance' };
   const val = v => a.metric === 'net' ? signed(v) : money(v);
 
   function chart() {
     const { rows, people } = data, person = a.group === 'person';
-    if (!rows.length) return '<div class="empty">No data for these filters.</div>';
+    if (!rows.length) return `<div class="empty">${a.period === 'custom' && a.from && a.to && a.from > a.to ? 'The “From” date is after the “To” date.' : 'No expenses in this period.'}</div>`;
     if (a.view === 'table') return `<div class="scrollx" data-scroll="tbl"><table><thead><tr><th>${a.group.toUpperCase()}</th>${person ? '<th>Value</th>' : '<th>Total</th>' + people.map(p => `<th>${h(p)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td>${h(r.name)}</td>${person ? `<td><b>${val(r.total)}</b></td>` : `<td><b>${val(r.total)}</b></td>` + people.map(p => `<td>${val(r.v[p] || 0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     const colorOf = i => SERIES[i] || 'var(--s-other)';
     let out, items;
@@ -1936,7 +1927,8 @@ function analyticsSheet() {
       const canDrill = a.view === 'chart' && a.group !== 'person' && !a.drill && a.type !== 'radar' && data.rows.length;
       return {
         title: 'Executive summary',
-        body: `<div class="filters">${opt('source', [['all', 'Everything'], ...trips.map(t => [t.id, t.name])])}${opt('metric', [['paid', 'Total paid'], ['share', 'Total share owed'], ['net', 'Net balance (+/-)']])}${opt('group', [['month', 'By month'], ['year', 'By year'], ['category', 'By category'], ['person', 'By person']])}</div>
+        body: `<div class="filters">${opt('period', PERIODS)}${opt('source', [['all', 'Everything'], ...trips.map(t => [t.id, t.name])])}${opt('metric', [['paid', 'Total paid'], ['share', 'Total share owed'], ['net', 'Net balance (+/-)']])}${opt('group', [['month', 'By month'], ['year', 'By year'], ['category', 'By category'], ['person', 'By person']])}</div>
+        ${a.period === 'custom' ? `<div class="two">${[['from', 'From'], ['to', 'To']].map(([k, l]) => `<label class="field"><span>${l}</span><input type="date" data-a="${k}" data-key="a${k}" value="${h(a[k])}"></label>`).join('')}</div>` : ''}
         <div class="kpis"><div class="kpi"><small>Total spend</small><b>${money(k.total)}</b>${trend === null ? '' : `<em class="${trend > 0 ? 'bad' : 'good'}">${trend > 0 ? '↑' : '↓'} ${Math.abs(trend).toFixed(1)}% vs last period</em>`}</div>
           <div class="kpi"><small>Average per day</small><b>${money(k.total / days, 0)}</b></div>
           <div class="kpi"><small>Top category</small><b>${h(top(k.cat)[0])}</b><em>${money(top(k.cat)[1], 0)}</em></div>
@@ -1951,6 +1943,7 @@ function analyticsSheet() {
     },
     changed: el => {
       const key = el.dataset.a; a[key] = el.value; a.hidden.clear(); a.zoom = 1;
+      if ((key === 'from' || key === 'to') && el.value && el.value < '1900') return; // year still being typed
       if (key === 'group') a.drill = null;
       if (a.metric === 'net' && (a.type === 'doughnut' || a.type === 'radar')) a.type = 'bar';
       drawSheet();
@@ -1969,6 +1962,142 @@ function analyticsSheet() {
     }
   });
 }
+/* ===== analysis: periods, budget forecast, balance explanations, one person across entries ===== */
+const PERIODS = [['all', 'All time'], ['month', 'This month'], ['last', 'Last month'], ['quarter', 'Last 3 months'], ['year', 'This year'], ['custom', 'Custom dates']];
+/* first and last day (YYYY-MM-DD) of a chosen period; '' means open ended */
+function periodRange(a) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const span = (from, to) => [isoDay(from), isoDay(to)];
+  if (a.period === 'month') return span(new Date(y, m, 1), new Date(y, m + 1, 0));
+  if (a.period === 'last') return span(new Date(y, m - 1, 1), new Date(y, m, 0));
+  if (a.period === 'quarter') return span(new Date(y, m - 2, 1), new Date(y, m + 1, 0));
+  if (a.period === 'year') return span(new Date(y, 0, 1), new Date(y, 11, 31));
+  if (a.period === 'custom') return [a.from, a.to];
+  return ['', ''];
+}
+
+/* when will the budget run out at the pace so far? */
+function forecast(t, today = todayISO()) {
+  const budget = toP(t.budget);
+  if (!budget) return null;
+  const spend = t.expenses.filter(e => !e.isSettlement)
+    .map(e => ({ d: isoDay(parseDate(e.date)), v: toP(e.amount) })).sort((a, b) => a.d.localeCompare(b.d));
+  const spent = sum(spend.map(e => e.v)), left = budget - spent;
+  if (!spend.length) return { state: 'none', budget, spent, left };
+  if (left <= 0) {
+    let run = 0;
+    return { state: 'over', budget, spent, left, on: spend.find(e => (run += e.v) >= budget).d };
+  }
+  /* expenses dated ahead (advance bookings) count as spent, but not towards the daily pace */
+  const past = spend.filter(e => e.d <= today);
+  const days = n => Math.round((parseDate(today) - parseDate(n)) / DAY);
+  if (!past.length || new Set(past.map(e => e.d)).size < 2) return { state: 'early', budget, spent, left };
+  if (days(past[past.length - 1].d) > 7) return { state: 'idle', budget, spent, left };
+  const span = days(past[0].d) + 1, rate = sum(past.map(e => e.v)) / span;
+  const lasts = Math.floor(left / rate), end = parseDate(today);
+  end.setDate(end.getDate() + lasts);
+  return { state: 'going', budget, spent, left, rate, lasts, end: isoDay(end), since: past[0].d };
+}
+function forecastCard(t) {
+  const f = forecast(t);
+  if (!f || f.state === 'none') return '';
+  const day = d => fmtDate(d, { day: 'numeric', month: 'short', ...(d.slice(0, 4) === todayISO().slice(0, 4) ? {} : { year: 'numeric' }) });
+  const used = Math.round(f.spent / f.budget * 100);
+  let head, note;
+  if (f.state === 'over') {
+    head = f.left < 0 ? `<b class="bad">Over budget by ${money(-f.left, 0)}</b>` : '<b class="bad">The budget is fully used</b>';
+    note = `It was reached with the spending of ${day(f.on)}.`;
+  } else if (f.state === 'early') {
+    head = `<b>${money(f.left, 0)} left</b>`;
+    note = 'A forecast appears once there is spending on two different days.';
+  } else if (f.state === 'idle') {
+    head = `<b>${money(f.left, 0)} left</b>`;
+    note = `No forecast, as nothing was spent in the last 7 days. ${used}% of the budget is used.`;
+  } else {
+    head = f.lasts > 365 ? '<b class="good">The budget lasts more than a year</b>'
+      : `At ${money(Math.round(f.rate), 0)} a day, the budget runs out ${f.lasts < 1 ? '<b class="bad">today</b>' : `around <b class="${f.lasts <= 3 ? 'bad' : ''}">${day(f.end)}</b>`}`;
+    note = `${money(f.left, 0)} left. Average since ${day(f.since)}, so large one-off costs such as bookings raise the pace.`;
+  }
+  return `<section class="card forecast"><div class="card-h"><h2>Budget forecast</h2><span class="tag">${used}% used</span></div><p class="fc-head">${head}</p><small class="muted">${note}</small></section>`;
+}
+
+/* why someone owes or gets back: every entry that touched them, oldest first, with the balance after each */
+function ledgerRows(t, gid) {
+  const known = guestSet(t);
+  let run = 0;
+  return t.expenses.map((e, i) => ({ e, i, p: paidOf(e, known)[gid] || 0, s: sharesOf(e, known)[gid] || 0 }))
+    .filter(r => r.p || r.s)
+    .sort((a, b) => a.e.date.localeCompare(b.e.date) || a.i - b.i)
+    .map(r => ({ ...r, after: (run += r.p - r.s) }));
+}
+const standing = n => n >= SETTLED_UNDER ? `gets back ${money(n)}` : n <= -SETTLED_UNDER ? `owes ${money(-n)}` : 'is settled up';
+const tone = n => n >= SETTLED_UNDER ? 'good' : n <= -SETTLED_UNDER ? 'bad' : 'muted';
+
+function ledgerSheet(gid) {
+  const t = trip(), g = t.guests.find(x => x.id === gid);
+  if (!g) return;
+  const s = summaries(t)[gid], n = netOf(s), rows = ledgerRows(t, gid);
+  const eq = (label, v, sign = '') => `<div class="line"><span class="grow">${label}</span><b class="num">${sign}${money(v)}</b></div>`;
+  openSheet({
+    size: 'wide',
+    view: () => ({
+      title: `${h(g.name)}’s balance`,
+      body: `<div class="why"><p class="fc-head"><b>${h(g.name)}</b> <b class="${tone(n)}">${standing(n)}</b></p>
+          ${eq('Paid for the group', s.paid)}${eq('Own share of the expenses', s.share, '− ')}
+          ${s.paidSettlement ? eq('Payments made', s.paidSettlement, '+ ') : ''}${s.received ? eq('Payments received', s.received, '− ') : ''}
+          <div class="line total"><b class="grow">Balance</b><b class="num ${tone(n)}">${signed(n)}</b></div></div>
+        ${rows.length ? `<div class="dayh">Step by step, oldest first. Tap one for details.</div>${rows.map(({ e, p, s, after }) => `<div class="line tap" data-act="open" data-id="${h(e.id)}"><span class="cat" style="--c:${catMeta(e.isSettlement ? 'Settlement' : e.category)[1]}">${catMeta(e.isSettlement ? 'Settlement' : e.category)[0]}</span>
+          <div class="grow"><b class="trunc" style="display:block">${h(e.description)}</b><small class="muted num" style="display:block">${fmtDate(e.date, { day: 'numeric', month: 'short' })} · ${e.isSettlement ? (p ? 'Paid ' + money(p) : 'Received ' + money(s)) : `Paid ${money(p)} · Share ${money(s)}`}</small></div>
+          <div style="text-align:right"><b class="num ${p - s > 0 ? 'good' : p - s < 0 ? 'bad' : 'muted'}">${signed(p - s)}</b><small class="muted num after" style="display:block">Balance ${signed(after)}</small></div></div>`).join('')}` : '<div class="empty">No expenses recorded for this person.</div>'}
+        <button type="button" class="btn soft block" data-act="across" style="margin-top:12px">${icon('users')} See ${h(g.name)} across all entries</button>`
+    }),
+    acts: {
+      open: el => detailSheet(el.dataset.id),
+      across: () => personSheet(g.name)
+    }
+  });
+}
+
+/* one person, every entry, matched by name */
+function personData(name) {
+  const key = name.trim().toLowerCase(), cats = {}, entries = [];
+  let paid = 0, share = 0, gets = 0, owes = 0;
+  trips.forEach(t => {
+    const mine = t.guests.filter(g => g.name.trim().toLowerCase() === key);
+    if (!mine.length) return;
+    const sm = summaries(t), known = guestSet(t), ids = mine.map(g => g.id);
+    const e = { t, paid: sum(ids.map(id => sm[id].paid)), share: sum(ids.map(id => sm[id].share)), net: isSolo(t) ? 0 : sum(ids.map(id => netOf(sm[id]))) };
+    t.expenses.forEach(x => {
+      if (x.isSettlement) return;
+      const sh = sharesOf(x, known), v = sum(ids.map(id => sh[id] || 0));
+      if (v) cats[x.category] = (cats[x.category] || 0) + v;
+    });
+    paid += e.paid; share += e.share;
+    if (e.net >= SETTLED_UNDER) gets += e.net; else if (e.net <= -SETTLED_UNDER) owes -= e.net;
+    entries.push(e);
+  });
+  return { paid, share, gets, owes, net: gets - owes, cats: Object.entries(cats).sort((a, b) => b[1] - a[1]), entries: entries.sort((a, b) => b.t.date.localeCompare(a.t.date)) };
+}
+
+function personSheet(name) {
+  const d = personData(name), max = d.cats[0]?.[1] || 1;
+  openSheet({
+    size: 'wide',
+    view: () => ({
+      title: `${h(name)}: all entries`,
+      body: `<div class="kpis"><div class="kpi"><small>Spent (own share)</small><b>${money(d.share)}</b></div><div class="kpi"><small>Paid</small><b>${money(d.paid)}</b></div>
+          <div class="kpi"><small>To get back</small><b class="${d.gets ? 'good' : ''}">${money(d.gets)}</b></div><div class="kpi"><small>To pay</small><b class="${d.owes ? 'bad' : ''}">${money(d.owes)}</b></div></div>
+        ${d.cats.length ? `<div class="dayh">Spending by category</div>${d.cats.map(([c, v]) => `<div class="catrow"><div class="row between"><span>${h(c)}</span><span><span class="muted">${Math.round(v / d.share * 100)}%</span> <b class="num">${money(v)}</b></span></div><div class="meter"><i style="width:${v / max * 100}%;background:${catMeta(c)[1]}"></i></div></div>`).join('')}` : ''}
+        <div class="dayh">By entry</div>${d.entries.map(({ t, paid, share, net }) => `<div class="line tap" data-act="go" data-id="${h(t.id)}"><div class="grow"><b class="trunc" style="display:block">${h(t.name)}</b><small class="muted num" style="display:block">Paid ${money(paid)} · Share ${money(share)}</small></div>
+          <b class="num ${tone(net)}">${Math.abs(net) >= SETTLED_UNDER ? signed(net) : isSolo(t) ? '' : 'Settled'}</b></div>`).join('')}
+        <small class="muted" style="display:block;margin-top:10px">People are matched by name. Green is to get back, red is to pay.</small>`
+    }),
+    acts: {
+      go: el => { const id = el.dataset.id; closeSheet(); goTrip(id, isSolo(trips.find(t => t.id === id)) ? 'expenses' : 'settle'); }
+    }
+  });
+}
+
 /* ===== navigation, events, tour ===== */
 function goTrip(id, tab = 'expenses') {
   S.tripId = id; S.tab = tab; S.q = ''; S.payer = 'All'; S.cat = 'All'; S.who = 'All'; S.historyAll = false; S.flow = null; S.quickOpen = false; S.folded = new Set();
@@ -2044,6 +2173,7 @@ const ACTIONS = {
   editExpense: el => expenseSheet(el.dataset.id),
   detail: el => detailSheet(el.dataset.id),
   ledger: el => ledgerSheet(el.dataset.id),
+  personView: el => personSheet(el.dataset.v),
   logPayment: el => paymentSheet(settle(trip())[+el.dataset.i]),
   copySummary: async () => (await copyText(summaryText(trip()))) ? toast('Summary copied') : toast('Could not copy', { type: 'warn' }),
   shareSummary: () => navigator.share({ text: summaryText(trip()) }).catch(() => {}),
@@ -2120,7 +2250,7 @@ document.addEventListener('submit', ev => {
   render();
 });
 document.addEventListener('keydown', ev => {
-  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('g[data-act]')) { ev.preventDefault(); ACTIONS[ev.target.dataset.act](ev.target); }
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('g[data-act],.diverge[data-act],.person[data-act],[data-why]')) { ev.preventDefault(); ACTIONS[ev.target.dataset.act](ev.target); }
   if (ev.key === 'Escape') { if (sheet) closeSheet(); }
 });
 
